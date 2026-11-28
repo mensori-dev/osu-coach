@@ -242,7 +242,8 @@ export function SettingsView({ boot, onPatch, onScan, onRefresh }: Props) {
             autoComplete="off"
           />
           <span className="field-hint">
-            хранятся только на этом компьютере, в settings.json. Наружу уходят лишь запросы к osu! API
+            хранятся только на этом компьютере, в settings.json. Создай приложение по ссылке ниже, Callback URL оставь
+            пустым, скопируй ID и секрет сюда. Наружу уходят лишь запросы к osu! API
           </span>
         </div>
 
@@ -262,7 +263,7 @@ export function SettingsView({ boot, onPatch, onScan, onRefresh }: Props) {
           </button>
           <button
             className="btn ghost"
-            onClick={() => bridge.openExternal('https://osu.ppy.sh/home/account/edit#oauth')}
+            onClick={() => bridge.openExternal('https://osu.ppy.sh/home/account/edit#new-oauth-application')}
           >
             <IconExternal /> где взять ключи
           </button>

@@ -15,6 +15,7 @@ import {
   IconStar,
 } from './Icons';
 import { PreviewButton } from './Preview';
+import { ApiGuide } from './ApiGuide';
 import { openInOsu } from '../openMap';
 
 interface Props {
@@ -644,12 +645,12 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
     );
   }
 
-  const onlineError =
-    online?.error === 'no credentials'
-      ? 'В .env нет ключей osu! API — новые карты искать негде. Локальные подборки ниже работают и без них.'
-      : online?.error
-        ? `osu! не ответил: ${online.error}. Чаще всего это лимит запросов или сеть — попробуй ещё раз.`
-        : '';
+  const noCredentials = online?.error === 'no credentials';
+  const onlineError = noCredentials
+    ? 'Добавь свои ключи osu! API в Настройках — тогда появятся новые карты. Без них всё локальное работает.'
+    : online?.error
+      ? `osu! не ответил: ${online.error}. Чаще всего это лимит запросов или сеть — попробуй ещё раз.`
+      : '';
 
   return (
     <div className={'maps fade-in' + (searchingNow ? ' searching' : '')}>
@@ -764,7 +765,7 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
                 <b>{results?.ok ? 'в osu! такого не нашлось' : 'поиск не отвечает'}</b>
                 <p>
                   {results?.error === 'no credentials'
-                    ? 'Без ключей osu! API ищу только по своей базе — она выше.'
+                    ? 'Без ключей osu! API ищу только по своей базе — она выше. Ключи можно добавить в Настройках.'
                     : results?.error || 'Попробуй другое название или проверь сеть.'}
                 </p>
               </div>
@@ -983,12 +984,15 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
               <span className="online-state-icon">
                 <IconExternal size={17} />
               </span>
-              <b>osu! не ответил</b>
+              <b>{noCredentials ? 'Ключи osu! API не заданы' : 'osu! не ответил'}</b>
               <p>{onlineError}</p>
+              {noCredentials && <ApiGuide compact />}
               <div className="online-state-actions">
-                <button className="btn ghost" onClick={() => void loadOnline(true)}>
-                  <IconRefresh size={13} /> повторить
-                </button>
+                {!noCredentials && (
+                  <button className="btn ghost" onClick={() => void loadOnline(true)}>
+                    <IconRefresh size={13} /> повторить
+                  </button>
+                )}
                 <button className="btn ghost" onClick={onScan}>
                   пересканировать базу
                 </button>

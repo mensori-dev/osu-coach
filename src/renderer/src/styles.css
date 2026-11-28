@@ -7496,3 +7496,80 @@ button,
   stroke: rgba(255, 255, 255, 0.55);
   stroke-width: 1.5;
 }
+
+/* ---------- osu! API key guide ---------- */
+
+.api-guide {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--pink) 24%, var(--line));
+  background: color-mix(in srgb, var(--pink) 5%, rgba(255, 255, 255, 0.02));
+}
+
+.api-guide.compact {
+  width: min(100%, 720px);
+  margin: 12px auto 0;
+  text-align: left;
+}
+
+.api-guide-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pink-soft);
+}
+
+.api-guide-head b {
+  font-size: 13.4px;
+  color: var(--text);
+}
+
+.api-guide ol {
+  margin: 10px 0 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.api-guide li {
+  font-size: 12.6px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.api-guide li b {
+  color: var(--text);
+}
+
+.api-guide .link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: inherit;
+}
+
+.api-guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 12px;
+}
+
+.api-guide-actions .btn {
+  font-size: 12px;
+}
+
+.api-guide-note {
+  margin-top: 9px;
+  font-size: 12.2px;
+  color: var(--mint);
+}
+
+.api-guide > .note {
+  margin-top: 8px;
+  font-size: 11.8px;
+  line-height: 1.5;
+  color: var(--dim);
+}
