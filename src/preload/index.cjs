@@ -34,6 +34,11 @@ contextBridge.exposeInMainWorld('api', {
   campaignPlan: () => ipcRenderer.invoke('campaign:plan'),
   campaignReset: () => ipcRenderer.invoke('campaign:reset'),
   campaignState: () => ipcRenderer.invoke('campaign:state'),
+  campaignSwap: (index) => ipcRenderer.invoke('campaign:swap', index),
+  shareCopy: (payload) => ipcRenderer.invoke('share:copy', payload),
+  exportCollection: (payload) => ipcRenderer.invoke('collections:export', payload),
+  exportProfile: () => ipcRenderer.invoke('profile:export'),
+  importProfile: () => ipcRenderer.invoke('profile:import'),
   onRecord: (callback) => {
     const handler = (_event, payload) => callback(payload);
     ipcRenderer.on('record', handler);

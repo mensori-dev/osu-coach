@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { Bootstrap, MapEntry, MapFilters, MapSearchResult, MapSuggestion } from '../types';
+import type { Bootstrap, MapEntry, MapFilters, MapSearchResult, MapSuggestion, Settings } from '../types';
 import { bridge, useNow } from '../hooks';
 import { fmtInt, fmtNum, fmtTime, plural } from '../utils';
 import {
@@ -8,6 +8,7 @@ import {
   IconDownload,
   IconExternal,
   IconGear,
+  IconHeart,
   IconRefresh,
   IconSearch,
   IconSpark,
@@ -20,6 +21,7 @@ interface Props {
   boot: Bootstrap;
   onScan: () => void;
   liveMapId?: number;
+  onPatchSettings?: (patch: Partial<Settings>) => void;
 }
 
 function similarity(map: MapEntry, seed: MapEntry): number {
@@ -54,18 +56,20 @@ function daysAgo(at: number, now: number): string {
 }
 
 // osu! genre and language ids, straight from the beatmapset payload.
+// Real osu! genre_id values: 2 video game, 3 anime, 4 rock, 5 pop,
+// 7 novelty, 8 hip hop, 9 electronic, 10 metal, 11 classical, 12 folk, 13 jazz.
 const GENRE_CHIPS = [
-  { id: 7, label: 'электроника' },
-  { id: 5, label: 'рок' },
-  { id: 4, label: 'поп' },
-  { id: 6, label: 'хип-хоп' },
-  { id: 8, label: 'метал' },
-  { id: 9, label: 'классика' },
-  { id: 10, label: 'фолк' },
-  { id: 11, label: 'джаз' },
+  { id: 9, label: 'электроника' },
+  { id: 4, label: 'рок' },
+  { id: 5, label: 'поп' },
+  { id: 8, label: 'хип-хоп' },
+  { id: 10, label: 'метал' },
+  { id: 11, label: 'классика' },
+  { id: 12, label: 'фолк' },
+  { id: 13, label: 'джаз' },
   { id: 3, label: 'аниме' },
   { id: 2, label: 'игровая' },
-  { id: 12, label: 'новинки' },
+  { id: 7, label: 'новинки' },
 ];
 
 const LANGUAGE_CHIPS = [
@@ -74,6 +78,10 @@ const LANGUAGE_CHIPS = [
   { id: 12, label: 'русский' },
   { id: 3, label: 'японский' },
 ];
+
+function labelList(chips: { id: number; label: string }[], ids: number[]): string {
+  return ids.map((id) => chips.find((chip) => chip.id === id)?.label ?? String(id)).join(', ');
+}
 
 const STAR_MODES = [
   { id: 'comfort', label: 'мой уровень' },
@@ -89,6 +97,8 @@ const EMPTY_FILTERS: MapFilters = {
   rankedOnly: false,
   hideArtists: [],
   hideMappers: [],
+  likedArtists: [],
+  likedMappers: [],
 };
 
 function statusChip(status: string): { text: string; tone: string } | null {
@@ -161,6 +171,9 @@ function OnlineRow({
   onHide,
   hideOpen,
   onHideToggle,
+  onLike,
+  likedArtist,
+  likedMapper,
 }: {
   map: MapSuggestion;
   downloading: boolean;
@@ -171,8 +184,12 @@ function OnlineRow({
   onHide?: (kind: 'artist' | 'mapper') => void;
   hideOpen?: boolean;
   onHideToggle?: () => void;
+  onLike?: (kind: 'artist' | 'mapper') => void;
+  likedArtist?: boolean;
+  likedMapper?: boolean;
 }) {
   const status = statusChip(map.status);
+  const [likeOpen, setLikeOpen] = useState(false);
   return (
     <div className="online-row">
       <div className="online-cover">
@@ -208,6 +225,40 @@ function OnlineRow({
 
       <div className="online-actions">
         <PreviewButton setId={map.setId} className="online-preview" size={12} />
+        {onLike && (
+          <div className="map-hide-wrap">
+            <button
+              className={'map-hide map-like' + (likedArtist || likedMapper ? ' on' : '')}
+              title="нравится — подниму похожие карты"
+              aria-label="нравится"
+              onClick={() => setLikeOpen((value) => !value)}
+            >
+              <IconHeart size={13} active={Boolean(likedArtist || likedMapper)} />
+            </button>
+            {likeOpen && (
+              <div className="map-hide-menu">
+                <button
+                  className={likedArtist ? 'active' : ''}
+                  onClick={() => {
+                    onLike('artist');
+                    setLikeOpen(false);
+                  }}
+                >
+                  {likedArtist ? 'убрать отметку' : 'нравится артист'} <span>{map.artist}</span>
+                </button>
+                <button
+                  className={likedMapper ? 'active' : ''}
+                  onClick={() => {
+                    onLike('mapper');
+                    setLikeOpen(false);
+                  }}
+                >
+                  {likedMapper ? 'убрать отметку' : 'нравится маппер'} <span>{map.mapper}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         {downloaded || installed ? (
           <button className="btn ghost online-dl online-open" onClick={onOpen}>
             <IconArrowRight size={14} /> в osu!
@@ -251,7 +302,7 @@ function OnlineRow({
   );
 }
 
-export function MapFinder({ boot, onScan, liveMapId = 0 }: Props) {
+export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Props) {
   const scan = boot.scan;
   const [onlyNew, setOnlyNew] = useState(true);
   const [online, setOnline] = useState<MapSearchResult | null>(null);
@@ -274,10 +325,12 @@ export function MapFinder({ boot, onScan, liveMapId = 0 }: Props) {
   const now = useNow(60_000);
   const maps = useMemo(() => scan?.maps ?? [], [scan]);
 
-  // Filters are a player preference, not a per-session whim: remember them.
+  // Filters are a player preference, not a per-session whim. Save through the
+  // App patch so the live `boot` copy moves too and a tab switch keeps the likes.
   useEffect(() => {
-    bridge.setSettings({ mapFilters: filters }).catch(() => {});
-  }, [filters]);
+    if (onPatchSettings) onPatchSettings({ mapFilters: filters });
+    else bridge.setSettings({ mapFilters: filters }).catch(() => {});
+  }, [filters, onPatchSettings]);
 
   const refreshInstalled = useCallback(() => {
     bridge
@@ -352,14 +405,24 @@ export function MapFinder({ boot, onScan, liveMapId = 0 }: Props) {
       .slice(0, 12);
   }, [maps, searchValue, searchingNow]);
 
-  const tasteLine = useMemo(() => {
-    const creators = (scan?.preferences?.creators ?? []).slice(0, 2).map((item) => item.name);
-    const artists = (scan?.preferences?.artists ?? []).slice(0, 2).map((item) => item.name);
-    const parts: string[] = [];
-    if (creators.length) parts.push(`мапперы ${creators.join(', ')}`);
-    if (artists.length) parts.push(`артисты ${artists.join(', ')}`);
-    return parts.join(' · ');
-  }, [scan?.preferences]);
+  // A fact about the player's history, not a claim about the algorithm: these
+  // are titles, not mapper names the player may never have heard of.
+  const historyLine = useMemo(() => {
+    const tracks = (scan?.topRepeated ?? []).slice(0, 3).map((item) => `«${item.title}»`);
+    return tracks.length ? `часто играешь ${tracks.join(', ')}` : '';
+  }, [scan?.topRepeated]);
+
+  // Only what the search actually applies: chosen genre/language, ranked-only,
+  // explicit likes, and always the player's tempo, length and difficulty.
+  const appliedLine = useMemo(() => {
+    const bits: string[] = [];
+    if (filters.genres.length) bits.push(labelList(GENRE_CHIPS, filters.genres));
+    if (filters.languages.length) bits.push(labelList(LANGUAGE_CHIPS, filters.languages));
+    if (filters.rankedOnly) bits.push('только ранкед');
+    if (filters.likedArtists.length + filters.likedMappers.length) bits.push('твои отметки «нравится»');
+    bits.push(STAR_MODES.find((mode) => mode.id === starMode)?.label ?? 'мой уровень');
+    return bits.join(' · ');
+  }, [filters, starMode]);
 
   const onlineParams = useMemo(() => {
     const bpm = scan?.preferences?.bpm;
@@ -444,7 +507,9 @@ export function MapFinder({ boot, onScan, liveMapId = 0 }: Props) {
     filters.languages.length +
     (filters.rankedOnly ? 1 : 0) +
     filters.hideArtists.length +
-    filters.hideMappers.length;
+    filters.hideMappers.length +
+    filters.likedArtists.length +
+    filters.likedMappers.length;
 
   function patchFilters(update: (prev: MapFilters) => MapFilters) {
     setFilters(update);
@@ -470,11 +535,28 @@ export function MapFinder({ boot, onScan, liveMapId = 0 }: Props) {
   function hideValue(kind: 'hideArtists' | 'hideMappers', value: string) {
     const clean = String(value || '').trim();
     if (!clean) return;
+    const liked: 'likedArtists' | 'likedMappers' = kind === 'hideArtists' ? 'likedArtists' : 'likedMappers';
     patchFilters((prev) => ({
       ...prev,
       [kind]: prev[kind].some((item) => item.toLowerCase() === clean.toLowerCase())
         ? prev[kind]
         : [...prev[kind], clean],
+      // A hidden name cannot stay marked as liked: the dislike wins.
+      [liked]: prev[liked].filter((item) => item.toLowerCase() !== clean.toLowerCase()),
+    }));
+  }
+
+  function likeValue(kind: 'artist' | 'mapper', value: string) {
+    const clean = String(value || '').trim();
+    if (!clean) return;
+    const key: 'likedArtists' | 'likedMappers' = kind === 'artist' ? 'likedArtists' : 'likedMappers';
+    const hidden: 'hideArtists' | 'hideMappers' = kind === 'artist' ? 'hideArtists' : 'hideMappers';
+    patchFilters((prev) => ({
+      ...prev,
+      [key]: prev[key].some((item) => item.toLowerCase() === clean.toLowerCase())
+        ? prev[key].filter((item) => item.toLowerCase() !== clean.toLowerCase())
+        : [...prev[key], clean],
+      [hidden]: prev[hidden].filter((item) => item.toLowerCase() !== clean.toLowerCase()),
     }));
   }
 
@@ -746,7 +828,8 @@ export function MapFinder({ boot, onScan, liveMapId = 0 }: Props) {
             <IconRefresh size={12} /> другие
           </button>
         </div>
-        {tasteLine && <p className="online-why">учитываю: {tasteLine}, темп и длину</p>}
+        <p className="online-why">учитываю: {appliedLine}, темп и длину</p>
+        {historyLine && <p className="online-why history-line">{historyLine}</p>}
         {showFilters && (
           <div className="card map-filters">
             <div className="filter-group">
@@ -805,6 +888,33 @@ export function MapFinder({ boot, onScan, liveMapId = 0 }: Props) {
                 </button>
               </div>
             </div>
+            {(filters.likedArtists.length > 0 || filters.likedMappers.length > 0) && (
+              <div className="filter-group">
+                <span className="filter-label">нравится</span>
+                <div className="filter-chips">
+                  {filters.likedArtists.map((artist) => (
+                    <button
+                      key={'la' + artist}
+                      className="filter-chip on liked"
+                      title="убрать отметку"
+                      onClick={() => likeValue('artist', artist)}
+                    >
+                      ♥ {artist} ×
+                    </button>
+                  ))}
+                  {filters.likedMappers.map((mapper) => (
+                    <button
+                      key={'lm' + mapper}
+                      className="filter-chip on liked"
+                      title="убрать отметку"
+                      onClick={() => likeValue('mapper', mapper)}
+                    >
+                      ♥ {mapper} ×
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {(filters.hideArtists.length > 0 || filters.hideMappers.length > 0) && (
               <div className="filter-group">
                 <span className="filter-label">скрыто</span>
@@ -833,8 +943,8 @@ export function MapFinder({ boot, onScan, liveMapId = 0 }: Props) {
               </div>
             )}
             <p className="note filter-note">
-              пусто — значит любой. Жанр и язык берутся из метаданных карты, а не из названия. Крестик на карте скрывает
-              артиста или маппера из подборки.
+              пусто — значит любой. Жанр и язык берутся из метаданных карты. Сердце поднимает артиста или маппера в
+              подборке, крестик убирает их совсем; твоя отметка сильнее того, что я вывел из истории.
             </p>
           </div>
         )}
@@ -863,6 +973,9 @@ export function MapFinder({ boot, onScan, liveMapId = 0 }: Props) {
                 }
                 hideOpen={hideFor === map.setId}
                 onHideToggle={() => setHideFor((value) => (value === map.setId ? 0 : map.setId))}
+                onLike={(kind) => likeValue(kind, kind === 'artist' ? map.artist : map.mapper)}
+                likedArtist={filters.likedArtists.some((item) => item.toLowerCase() === map.artist.toLowerCase())}
+                likedMapper={filters.likedMappers.some((item) => item.toLowerCase() === map.mapper.toLowerCase())}
               />
             ))
           ) : onlineError ? (

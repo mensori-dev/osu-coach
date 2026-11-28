@@ -436,6 +436,7 @@ function scanStable(osuDir) {
   const segments = {
     ar: segment((p) => p.map.ar),
     cs: segment((p) => p.map.cs),
+    od: segment((p) => p.map.od),
     bpm: segment((p) => p.map.bpm),
     drain: segment((p) => p.map.drainTime),
   };
@@ -457,6 +458,7 @@ function scanStable(osuDir) {
       return {
         id: m.id,
         setId: m.setId,
+        md5: m.md5,
         artist: m.artist,
         title: m.title,
         diff: m.diff,
@@ -473,17 +475,41 @@ function scanStable(osuDir) {
       };
     });
 
-  const pickTop = (valueOf, limit = 5) => {
-    const counts = new Map();
-    for (const item of withStars) {
-      const key = valueOf(item);
-      if (!key) continue;
-      counts.set(key, (counts.get(key) || 0) + 1);
+  const now = Date.now();
+  const HALF_YEAR = 180 * 86_400_000;
+
+  /**
+   * A name is a taste signal only when the player chose it across several
+   * different beatmap sets. Eleven plays of one song say «I like this song»,
+   * not «this artist is my favourite». Count unique sets, weight by accuracy
+   * and recency, and never call a single song a preference.
+   */
+  const pickTaste = (valueOf, limit = 6) => {
+    const byName = new Map();
+    for (const play of withStars) {
+      const name = valueOf(play);
+      if (!name) continue;
+      const entry = byName.get(name) || { name, sets: new Set(), plays: 0, weight: 0, last: 0 };
+      entry.plays += 1;
+      if (play.map?.setId) entry.sets.add(play.map.setId);
+      const quality = Math.max(0.35, Math.min(1.3, (play.acc - 80) / 14));
+      const age = play.at ? now - play.at : HALF_YEAR;
+      const recency = Math.max(0.15, 1 - age / HALF_YEAR);
+      entry.weight += quality * recency;
+      entry.last = Math.max(entry.last, play.at || 0);
+      byName.set(name, entry);
     }
-    return [...counts.entries()]
-      .sort((a, b) => b[1] - a[1])
+    return [...byName.values()]
+      .filter((entry) => entry.sets.size >= 3)
+      .sort((a, b) => b.weight - a.weight)
       .slice(0, limit)
-      .map(([name, count]) => ({ name, plays: count }));
+      .map((entry) => ({
+        name: entry.name,
+        plays: entry.plays,
+        maps: entry.sets.size,
+        weight: Math.round(entry.weight * 100) / 100,
+        last: entry.last,
+      }));
   };
 
   const modCounts = new Map();
@@ -509,10 +535,40 @@ function scanStable(osuDir) {
     bpm: stats(withStars.map((p) => p.map.bpm)),
     ar: stats(withStars.map((p) => p.map.ar)),
     length: stats(withStars.map((p) => p.map.drainTime)),
-    creators: pickTop((p) => p.map.creator),
-    artists: pickTop((p) => p.map.artist),
+    creators: pickTaste((p) => p.map.creator),
+    artists: pickTaste((p) => p.map.artist),
     mods: [...modCounts.entries()].sort((a, b) => b[1] - a[1]).map(([mod, count]) => ({ mod, plays: count })),
   };
+
+  // The campaign's curve uses stars with mods, while osu!.db stores base stars.
+  // Derive one factor from the plays that actually boost difficulty so a HR/DT
+  // player is not sent to maps that are easier than the curve assumes.
+  const boosted = withStars.filter(
+    (p) => p.map?.stars > 0 && p.modsArray?.some((mod) => mod === 'HR' || mod === 'DT' || mod === 'NC'),
+  );
+  const baseSum = boosted.reduce((sum, p) => sum + p.map.stars, 0);
+  const modSum = boosted.reduce((sum, p) => sum + p.stars, 0);
+  const modFactor = baseSum > 0 ? Math.max(1, Math.min(1.7, modSum / baseSum)) : 1;
+  // Only difficulty-boosting mods belong in the label: SD/HD/FL do not change
+  // star rating, and calling them the reason for ×1.12 would be misleading.
+  const primaryMod = ['HR', 'DT', 'NC']
+    .map((mod) => ({ mod, plays: modCounts.get(mod) || 0 }))
+    .sort((a, b) => b.plays - a.plays)[0];
+
+  // Per-mod accuracy: a weak spot hidden inside the overall median.
+  const modStats = ['NM', 'HR', 'HD', 'DT']
+    .map((mod) => {
+      const rows = withStars.filter((p) => (mod === 'NM' ? !p.modsArray?.length : p.modsArray?.includes(mod)));
+      if (rows.length < 5) return null;
+      const accs = rows.map((p) => p.acc).sort((a, b) => a - b);
+      return {
+        mod,
+        plays: rows.length,
+        acc: quantile(accs, 0.5),
+        stars: rows.reduce((sum, p) => sum + p.stars, 0) / rows.length,
+      };
+    })
+    .filter(Boolean);
 
   const topRepeated = [...perMap.values()]
     .filter((e) => e.count >= 4 && e.map)
@@ -527,8 +583,24 @@ function scanStable(osuDir) {
       bestAcc: e.bestAcc,
     }));
 
+  // Every play, newest first. The plays list is capped at twelve for the UI,
+  // but «сравнение с собой» needs the previous run on the same map even when it
+  // happened weeks ago. This is local data; no account, no server.
+  const playLog = [...plays]
+    .filter((p) => p.at > 0 && p.map)
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 1500)
+    .map((p) => ({
+      id: p.map.id,
+      at: p.at,
+      acc: p.acc,
+      miss: p.miss,
+      combo: p.maxCombo,
+      mods: p.modsArray,
+      ur: p.ur ?? null,
+    }));
+
   const dailyMap = new Map();
-  const now = Date.now();
   for (const p of plays) {
     if (!p.at || now - p.at > 1000 * 60 * 60 * 24 * 30) continue;
     const key = dayKey(p.at);
@@ -609,12 +681,16 @@ function scanStable(osuDir) {
     playsWithStars: withStars.length,
     skills,
     segments,
+    modFactor: Math.round(modFactor * 1000) / 1000,
+    modLabel: primaryMod?.plays ? primaryMod.mod : 'NM',
+    modStats,
     preferences,
     maps,
     playsPerMap: uniqueMaps ? totalPlayCount / uniqueMaps : 0,
     buckets,
     topRepeated,
     recent,
+    playLog,
     daily,
     hours,
     playSeconds,

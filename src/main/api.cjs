@@ -106,8 +106,18 @@ function normalizeFilters(filters) {
     rankedOnly: Boolean(filters?.rankedOnly),
     hideArtists: names(filters?.hideArtists),
     hideMappers: names(filters?.hideMappers),
+    likedArtists: names(filters?.likedArtists),
+    likedMappers: names(filters?.likedMappers),
   };
 }
+
+/** Old saved scans have no `maps` field; only trust names with several sets. */
+const realNames = (list) => (Array.isArray(list) ? list.filter((item) => item?.maps == null || item.maps >= 3) : []);
+const cleanName = (value) =>
+  String(value || '')
+    .replace(/["\\]/g, '')
+    .trim()
+    .slice(0, 80);
 
 function hasCjk(name) {
   return /[\u3040-\u30ff\u3400-\u9fff\uff66-\uff9f]/.test(name);
@@ -127,7 +137,13 @@ function isAnimeish(map) {
 
 function buildTaste(music, preferences) {
   const text = String(music || '').toLowerCase();
-  const artists = [...new Set((preferences?.artists || []).map((item) => item.name).filter(Boolean))];
+  const artists = [
+    ...new Set(
+      realNames(preferences?.artists)
+        .map((item) => item.name)
+        .filter(Boolean),
+    ),
+  ];
   const top = artists.slice(0, 5);
   const cjkShare = top.length >= 3 ? top.filter(hasCjk).length / top.length : 0;
   const cyrShare = top.length ? top.filter(hasCyrillic).length / top.length : 0;
@@ -161,36 +177,41 @@ function buildTaste(music, preferences) {
 
 /**
  * How close a candidate map is to the player's own taste.
- * Favourite mappers and artists weigh the most, then tempo, difficulty,
- * length and AR. No randomness: same data, same order.
+ * An explicit like wins over everything inferred from history; after that come
+ * the names the player actually chose across several different sets, then
+ * tempo, difficulty, length and AR. No randomness: same data, same order.
  */
-function tasteScore(map, preferences, target, taste) {
-  if (!preferences) return 0;
+function tasteScore(map, preferences, target, taste, wanted = null) {
+  if (!preferences && !wanted) return 0;
 
   let score = 0;
-  const creators = preferences.creators || [];
-  const artists = preferences.artists || [];
-  const maxCreator = creators[0]?.plays || 1;
-  const maxArtist = artists[0]?.plays || 1;
+  const creators = realNames(preferences?.creators);
+  const artists = realNames(preferences?.artists);
+  const maxCreator = creators[0]?.weight || creators[0]?.plays || 1;
+  const maxArtist = artists[0]?.weight || artists[0]?.plays || 1;
+  const artistName = String(map.artist || '').toLowerCase();
+  const mapperName = String(map.mapper || '').toLowerCase();
 
-  // Artist and mapper are the strongest signals of taste: they are what the
-  // player actually chose to listen to and play, not what the global rating
-  // happened to push.
-  const creator = creators.find((item) => item.name.toLowerCase() === map.mapper.toLowerCase());
-  if (creator) score += 40 + 20 * (creator.plays / maxCreator);
+  // A click is worth more than a hundred plays the player never chose to think
+  // about. Explicit dislikes are removed from the pool before scoring.
+  if ((wanted?.likedArtists || []).includes(artistName)) score += 80;
+  if ((wanted?.likedMappers || []).includes(mapperName)) score += 50;
 
-  const artist = artists.find((item) => item.name.toLowerCase() === map.artist.toLowerCase());
-  if (artist) score += 58 + 26 * (artist.plays / maxArtist);
+  const creator = creators.find((item) => String(item.name || '').toLowerCase() === mapperName);
+  if (creator) score += 12 + 16 * ((creator.weight ?? creator.plays) / maxCreator);
 
-  const bpmMedian = preferences.bpm?.median;
+  const artist = artists.find((item) => String(item.name || '').toLowerCase() === artistName);
+  if (artist) score += 18 + 22 * ((artist.weight ?? artist.plays) / maxArtist);
+
+  const bpmMedian = preferences?.bpm?.median;
   if (bpmMedian) score += 22 * Math.max(0, 1 - Math.abs(map.bpm - bpmMedian) / 45);
 
   if (target) score += 20 * Math.max(0, 1 - Math.abs(map.stars - target) / 1.2);
 
-  const lengthMedian = preferences.length?.median;
+  const lengthMedian = preferences?.length?.median;
   if (lengthMedian) score += 12 * Math.max(0, 1 - Math.abs(map.drainTime - lengthMedian) / 120);
 
-  const arMedian = preferences.ar?.median;
+  const arMedian = preferences?.ar?.median;
   if (arMedian != null) score += 8 * Math.max(0, 1 - Math.abs(map.ar - arMedian) / 3);
 
   if (map.status === 'ranked' || map.status === 'approved') score += 4;
@@ -208,27 +229,28 @@ function tasteScore(map, preferences, target, taste) {
 }
 
 /**
- * Why this map fits the player's taste, as short human-readable reasons.
+ * Why this map fits, in the player's own words. A reason appears only when the
+ * signal really took part in the search: an explicit like, a tempo, a length,
+ * the target difficulty or a language filter. A mapper nobody asked about does
+ * not get to speak for the player.
  */
-function tasteReasons(map, preferences, target, taste) {
+function tasteReasons(map, preferences, target, taste, wanted = null) {
   const reasons = [];
-  if (!preferences) return reasons;
+  const artistName = String(map.artist || '').toLowerCase();
+  const mapperName = String(map.mapper || '').toLowerCase();
 
-  const creators = preferences.creators || [];
-  const artists = preferences.artists || [];
-  const creator = creators.find((item) => item.name.toLowerCase() === map.mapper.toLowerCase());
-  const artist = artists.find((item) => item.name.toLowerCase() === map.artist.toLowerCase());
-  if (artist) reasons.push(`твой артист · ${artist.plays} ${artist.plays === 1 ? 'плей' : 'плеев'}`);
-  if (creator) reasons.push(`твой маппер · ${creator.plays} ${creator.plays === 1 ? 'плей' : 'плеев'}`);
-  const bpmMedian = preferences.bpm?.median;
+  if ((wanted?.likedArtists || []).includes(artistName)) reasons.push('ты отметил артиста');
+  if ((wanted?.likedMappers || []).includes(mapperName)) reasons.push('ты отметил маппера');
+
+  const bpmMedian = preferences?.bpm?.median;
   if (bpmMedian && Math.abs(map.bpm - bpmMedian) <= 12) reasons.push('тот же темп');
-  const lengthMedian = preferences.length?.median;
+  const lengthMedian = preferences?.length?.median;
   if (lengthMedian && Math.abs(map.drainTime - lengthMedian) <= 30) reasons.push('такая же длина');
   if (target && Math.abs(map.stars - target) <= 0.35) reasons.push('твой уровень');
 
   if (taste) {
-    if (map.languageId === LANG_ID.russian) reasons.push('русский трек');
-    else if (map.languageId === LANG_ID.english) reasons.push('западный трек');
+    if (taste.languages.includes('russian') && map.languageId === LANG_ID.russian) reasons.push('русский трек');
+    else if (taste.languages.includes('english') && map.languageId === LANG_ID.english) reasons.push('западный трек');
   }
 
   return reasons.slice(0, 3);
@@ -320,13 +342,23 @@ class OsuApi {
     const avoidJapanese = taste.avoidJapanese && !explicitAnime;
     const scoringTaste = avoidJapanese === taste.avoidJapanese ? taste : { ...taste, avoidJapanese };
 
-    const creators = (preferences?.creators || []).slice(0, 2);
-    const artists = (preferences?.artists || []).slice(0, 2);
+    const creators = realNames(preferences?.creators).slice(0, 2);
+    const artists = realNames(preferences?.artists).slice(0, 2);
+    // Every name that can move a map, plus the answer behind buildTaste. A
+    // cache key that only remembers the first name serves stale maps after a
+    // scan changes the player's preferences.
     const prefKey = [
-      creators[0]?.name || '',
-      artists[0]?.name || '',
+      realNames(preferences?.creators)
+        .slice(0, 5)
+        .map((item) => item.name)
+        .join(','),
+      realNames(preferences?.artists)
+        .slice(0, 5)
+        .map((item) => item.name)
+        .join(','),
       taste.languages.join(','),
       taste.genres.join(','),
+      String(music || ''),
     ].join('|');
 
     const key = JSON.stringify([
@@ -344,6 +376,8 @@ class OsuApi {
       wanted.rankedOnly,
       wanted.hideArtists,
       wanted.hideMappers,
+      wanted.likedArtists,
+      wanted.likedMappers,
     ]);
     const cached = this.searchCache.get(key);
     if (!force && cached && Date.now() - cached.at < 5 * 60 * 1000) return cached.value;
@@ -367,19 +401,27 @@ class OsuApi {
     }
 
     const queries = combos.length
-      ? combos.slice(0, 6).map((combo) => ({ query: range, ...combo }))
+      ? combos.slice(0, 4).map((combo) => ({ query: range, ...combo }))
       : [{ query: range }];
 
-    // First page: also look directly at favourite mappers and artists,
-    // so the list is about the player's taste, not just the global rating.
-    if (!cursor && !combos.length) {
+    // Direct artist/mapper queries are the part of the list that is actually
+    // about the player, so a genre or language filter must not switch them off.
+    // Carry the first chosen genre/language into those queries and keep a hard
+    // cap: one filter combination must never turn into a dozen API calls.
+    if (!cursor) {
+      const carry = {
+        ...(wanted.genres.length ? { g: wanted.genres[0] } : {}),
+        ...(wanted.languages.length ? { l: wanted.languages[0] } : {}),
+      };
       for (const item of creators) {
-        const name = String(item.name || '').replace(/"/g, '');
-        if (name) queries.push({ query: `creator="${name}" ${range}` });
+        if (queries.length >= 8) break;
+        const name = cleanName(item.name);
+        if (name) queries.push({ query: `creator="${name}" ${range}`, ...carry });
       }
       for (const item of artists) {
-        const name = String(item.name || '').replace(/"/g, '');
-        if (name) queries.push({ query: `artist="${name}" ${range}` });
+        if (queries.length >= 8) break;
+        const name = cleanName(item.name);
+        if (name) queries.push({ query: `artist="${name}" ${range}`, ...carry });
       }
     }
 
@@ -473,7 +515,7 @@ class OsuApi {
 
     const maps = [...bySet.values()]
       .filter(keep)
-      .map((map) => ({ map, score: tasteScore(map, preferences, target, scoringTaste) }))
+      .map((map) => ({ map, score: tasteScore(map, preferences, target, scoringTaste, wanted) }))
       .sort((a, b) => b.score - a.score || Math.abs(a.map.stars - target) - Math.abs(b.map.stars - target));
 
     // When the player is not into Japanese music, anime/doujin maps never take
@@ -504,7 +546,7 @@ class OsuApi {
 
     const main = pickFrom(mainPool, limit).map((map) => ({
       ...map,
-      why: tasteReasons(map, preferences, target, taste),
+      why: tasteReasons(map, preferences, target, taste, wanted),
     }));
 
     const fallback = avoidJapanese
@@ -516,8 +558,8 @@ class OsuApi {
 
     const value = {
       ok: true,
-      // With several genre/language combos the total is the sum of the pools.
-      total: responses.reduce((sum, data) => sum + (data?.total || 0), 0) || maps.length,
+      // The number of maps in the main pool, not the sum of overlapping pools.
+      total: base.total || maps.length,
       maps: main,
       fallback,
       next: base.cursor_string || null,
@@ -537,7 +579,11 @@ class OsuApi {
       .slice(0, 80);
     if (query.length < 2) return { ok: true, maps: [], total: 0, next: null };
 
-    const key = `q:${query.toLowerCase()}:${limit}:${Math.round(target * 10)}:${cursor}:${rankedOnly ? 1 : 0}`;
+    const key = `q:${query.toLowerCase()}:${limit}:${Math.round(target * 10)}:${cursor}:${rankedOnly ? 1 : 0}:${[
+      ...excludeSetIds,
+    ]
+      .sort((a, b) => a - b)
+      .join(',')}`;
     const cached = this.searchCache.get(key);
     if (cached && Date.now() - cached.at < 2 * 60 * 1000) return cached.value;
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Bridge, LivePayload } from './types';
+import type { Bridge, CampaignState, LivePayload } from './types';
 import { createMockBridge } from './mock';
 
 export const bridge: Bridge = (window as unknown as { api?: Bridge }).api ?? createMockBridge();
@@ -48,6 +48,19 @@ export function useLive(): LivePayload | null {
   const [live, setLive] = useState<LivePayload | null>(null);
   useEffect(() => bridge.onLive(setLive), []);
   return live;
+}
+
+/** The campaign in the overlay window: same preload, separate BrowserWindow. */
+export function useCampaign(): CampaignState | null {
+  const [campaign, setCampaign] = useState<CampaignState | null>(null);
+  useEffect(() => {
+    bridge
+      .bootstrap()
+      .then((boot) => setCampaign(boot.campaign ?? null))
+      .catch(() => {});
+    return bridge.onData((boot) => setCampaign(boot.campaign ?? null));
+  }, []);
+  return campaign;
 }
 
 export function useNow(interval = 1000): number {

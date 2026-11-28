@@ -1,11 +1,33 @@
-import { useLive } from '../hooks';
+import { useCampaign, useLive } from '../hooks';
 import { fmtNum, fmtTime } from '../utils';
 
 export function OverlayView() {
   const live = useLive();
+  const campaign = useCampaign();
   const map = live?.beatmap;
   const play = live?.play;
+  const stage = map ? (campaign?.stages.find((item) => item.map.id === map.id) ?? null) : null;
   const active = Boolean(map && play && (live?.state === 'playing' || live?.state === 'paused'));
+
+  if (live?.state === 'results' && map && play) {
+    const passed = stage ? play.accuracy >= stage.targetAcc && play.hits.miss <= stage.maxMiss : null;
+    return (
+      <div className={'ov ov-result' + (passed === false ? ' bad' : '')}>
+        <div className="ov-top">
+          <div className="ov-map">
+            <b>{map.title}</b>
+            <span>{passed == null ? 'результат' : passed ? 'этап зачтён' : 'до цели не дотянул'}</span>
+          </div>
+          <div className="ov-stars">{fmtNum(play.accuracy, 2)}%</div>
+        </div>
+        <div className="ov-goal-line">
+          {stage
+            ? `цель ≥ ${fmtNum(stage.targetAcc, 1)}% · ≤ ${stage.maxMiss} промахов · ${play.hits.miss} в этом заходе`
+            : `${play.hits.miss} ${play.hits.miss === 1 ? 'промах' : 'промахов'} · ${play.maxCombo} комбо`}
+        </div>
+      </div>
+    );
+  }
 
   if (!active || !map || !play) {
     return (
@@ -30,6 +52,12 @@ export function OverlayView() {
         </div>
         <div className="ov-stars">{fmtNum(map.stars, 1)}★</div>
       </div>
+
+      {stage && (
+        <div className="ov-goal-line">
+          цель ≥ {fmtNum(stage.targetAcc, 1)}% · ≤ {stage.maxMiss} промахов
+        </div>
+      )}
 
       <div className="ov-mid">
         <div className="ov-acc">

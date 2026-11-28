@@ -122,6 +122,7 @@ export function SettingsView({ boot, onPatch, onScan, onRefresh }: Props) {
   const [osuDir, setOsuDir] = useState(boot.settings.osuDir);
   const [clientId, setClientId] = useState(boot.settings.apiClientId);
   const [clientSecret, setClientSecret] = useState('');
+  const [dataNote, setDataNote] = useState('');
 
   const tosuOk = boot.live.tosu.connected || boot.tosu.connected;
   const apiOk = boot.api.status.configured && !boot.api.status.error;
@@ -347,7 +348,36 @@ export function SettingsView({ boot, onPatch, onScan, onRefresh }: Props) {
           <button className="btn" onClick={onScan}>
             <IconRefresh /> пересканировать
           </button>
+          <button
+            className="btn ghost"
+            onClick={() => {
+              setDataNote('');
+              void bridge.exportProfile().then((result) => {
+                if (result.ok) setDataNote(`Профиль и диагностика сохранены: ${result.path}`);
+                else if (!result.cancelled) setDataNote(`Экспорт не вышло: ${result.error || 'ошибка'}.`);
+              });
+            }}
+          >
+            экспорт профиля
+          </button>
+          <button
+            className="btn ghost"
+            onClick={() => {
+              setDataNote('');
+              void bridge.importProfile().then((result) => {
+                if (result.ok) setDataNote('Профиль загружен. Секрет osu! API остался твоим.');
+                else if (!result.cancelled) setDataNote(`Импорт не вышло: ${result.error || 'ошибка'}.`);
+              });
+            }}
+          >
+            импорт профиля
+          </button>
         </div>
+        {dataNote && <p className="note">{dataNote}</p>}
+        <p className="note">
+          Файл содержит настройки, сканы и забеги. Ничего не отправляется само: это ручной бэкап и диагностика для
+          баг-репорта.
+        </p>
         {scan?.error && <p className="note">Ошибка: {scan.error}</p>}
       </div>
 

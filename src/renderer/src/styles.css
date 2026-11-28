@@ -7047,3 +7047,452 @@ button,
     font-size: 54px;
   }
 }
+
+/* ---------- why this map, replacing a map, archive ---------- */
+
+.run-why-toggle {
+  margin: 9px 0 0 38px;
+  font-size: 12px;
+  color: var(--dim);
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+}
+
+.run-why-toggle:hover,
+.run-why-toggle.on {
+  color: var(--pink-soft);
+}
+
+.run-why {
+  margin: 8px 0 0 38px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.028);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.run-why p {
+  font-size: 12.3px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.run-why b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.run-swap {
+  font-size: 12px;
+}
+
+.run-archive {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.run-archive-list {
+  padding: 4px 0;
+}
+
+.run-archive-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 130px 70px 90px 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  text-align: left;
+  border-radius: 10px;
+}
+
+.run-archive-row + .run-archive-row {
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.run-archive-row:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.run-archive-when {
+  font-size: 12.4px;
+  color: var(--text);
+}
+
+.run-archive-score {
+  font-size: 12.4px;
+  color: var(--pink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.run-archive-acc {
+  font-size: 12.4px;
+  color: var(--mint);
+  font-variant-numeric: tabular-nums;
+}
+
+.run-archive-go {
+  font-size: 12px;
+  color: var(--dim);
+  text-align: right;
+}
+
+/* ---------- explicit likes on recommendation cards ---------- */
+
+.map-like {
+  color: var(--pink-soft);
+}
+
+.map-like.on {
+  color: var(--pink);
+  border-color: rgba(255, 95, 162, 0.42);
+  background: rgba(255, 95, 162, 0.12);
+}
+
+.map-hide-menu button.active {
+  color: var(--pink-soft);
+}
+
+.filter-chip.liked {
+  color: var(--pink-soft);
+}
+
+.online-why.history-line {
+  color: var(--text);
+}
+
+/* ---------- comparison with the previous run on the same map ---------- */
+
+.bd-compare {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--violet) 24%, var(--line));
+  background: rgba(155, 107, 255, 0.05);
+}
+
+.bd-compare-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--violet);
+}
+
+.bd-compare-head b {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.bd-compare-head span {
+  margin-left: auto;
+  font-size: 11.6px;
+  color: var(--dim);
+}
+
+.bd-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.bd-compare-grid > div {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bd-compare-grid span {
+  font-size: 10.6px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--dim);
+}
+
+.bd-compare-grid b {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bd-compare-grid b.up {
+  color: var(--mint);
+}
+
+.bd-compare-grid b.down {
+  color: var(--amber);
+}
+
+.bd-compare-grid em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.bd-compare p {
+  margin-top: 9px;
+  font-size: 12.4px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+/* ---------- share card ---------- */
+
+.finale-share {
+  font-size: 12.4px;
+}
+
+.finale-share-note {
+  position: relative;
+  z-index: 1;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.finale-download {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  margin-top: 5px;
+  font-size: 12px;
+  color: var(--pink-soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 900px) {
+  .bd-compare-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .run-why-toggle,
+  .run-why {
+    margin-left: 0;
+  }
+
+  .run-archive-row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .run-archive-go {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+}
+
+/* ---------- weak spots, week, map of the day ---------- */
+
+.radar-list {
+  padding: 6px 0;
+}
+
+.radar-row {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  gap: 12px;
+  padding: 9px 14px;
+  font-size: 12.6px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.radar-row + .radar-row {
+  border-top: 1px solid var(--line);
+}
+
+.radar-tag {
+  font-weight: 700;
+  color: var(--amber);
+}
+
+.week-list {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.week-row {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 12px;
+  font-size: 12.6px;
+  color: var(--muted);
+}
+
+.week-track {
+  height: 7px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+.week-track i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--pink), var(--violet));
+}
+
+.week-row b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+/* ---------- fatigue and the shadow rival ---------- */
+
+.bd-fatigue {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 12px 16px;
+  border-color: color-mix(in srgb, var(--amber) 28%, var(--line));
+  color: var(--amber);
+}
+
+.bd-fatigue b {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.bd-fatigue p {
+  margin-top: 3px;
+  font-size: 12.6px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.bd-shadow {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.028);
+  color: var(--violet);
+}
+
+.bd-shadow b {
+  font-size: 12.6px;
+  color: var(--text);
+}
+
+.bd-shadow p {
+  margin-top: 3px;
+  font-size: 12.4px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.bd-shadow strong {
+  color: var(--text);
+}
+
+/* ---------- overlay: campaign goal and instant verdict ---------- */
+
+.ov-goal-line {
+  margin-top: 4px;
+  font-size: 12.4px;
+  color: var(--pink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.ov.ov-result {
+  height: auto;
+  padding: 12px 14px;
+  gap: 8px;
+}
+
+.ov.ov-result.bad .ov-goal-line {
+  color: var(--amber);
+}
+
+.onboard-tosu {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.onboard-tosu div {
+  display: flex;
+  flex-direction: column;
+}
+
+.onboard-tosu span {
+  font-size: 10.6px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--dim);
+}
+
+.onboard-tosu b {
+  font-size: 12.8px;
+  color: var(--text);
+}
+
+.onboard-tosu .note {
+  width: 100%;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---------- .osr heat strip ---------- */
+
+.replay-heat {
+  margin: 14px 0 4px;
+}
+
+.replay-heat-legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.replay-heat svg {
+  width: 100%;
+  height: 28px;
+  display: block;
+}
+
+.replay-heat rect.rh-clean {
+  fill: color-mix(in srgb, var(--mint) 55%, #17131f);
+}
+
+.replay-heat rect.rh-warn {
+  fill: color-mix(in srgb, var(--amber) 55%, #17131f);
+}
+
+.replay-heat rect.rh-bad {
+  fill: color-mix(in srgb, var(--red) 70%, #17131f);
+}
+
+.replay-heat line.rh-mark {
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 1.5;
+}

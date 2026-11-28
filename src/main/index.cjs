@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, shell, screen, dialog, clipboard } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, screen, dialog, clipboard, ClipboardItem } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { spawn, execFile } = require('node:child_process');
@@ -8,6 +8,7 @@ const { loadEnv } = require('./env.cjs');
 const { readJson, writeJson } = require('./store.cjs');
 const { scanStable, findBeatmapByHash } = require('./stable.cjs');
 const { OsuApi } = require('./api.cjs');
+const { upsertCollection } = require('./collections.cjs');
 const { TosuBridge } = require('./tosu.cjs');
 const { normalizeTosu, idlePayload } = require('./live.cjs');
 const { Demo } = require('./demo.cjs');
@@ -20,6 +21,7 @@ const {
   sync: syncCampaign,
   credit: creditCampaign,
   retarget: retargetCampaign,
+  swapStage: swapCampaignStage,
   view: viewCampaign,
 } = require('./campaign.cjs');
 
@@ -63,6 +65,8 @@ const defaults = {
     rankedOnly: false,
     hideArtists: [],
     hideMappers: [],
+    likedArtists: [],
+    likedMappers: [],
   },
   finaleSeen: 0,
 };
@@ -268,6 +272,13 @@ function broadcast(payload) {
   }
 }
 
+/** Campaign changes must refresh the archive and progress in every open window. */
+function broadcastData() {
+  for (const w of BrowserWindow.getAllWindows()) {
+    if (!w.isDestroyed()) w.webContents.send('data', bootstrap());
+  }
+}
+
 let lastLiveState = 'idle';
 let creditedRun = '';
 
@@ -295,6 +306,11 @@ function rememberLivePlay(payload) {
   const list = Array.isArray(scan.recent) ? scan.recent : [];
   const same = (play) => play.id === entry.id && Math.abs(play.acc - entry.acc) < 0.01;
   scan.recent = [entry, ...list.filter((play) => !same(play))].slice(0, 12);
+  const log = Array.isArray(scan.playLog) ? scan.playLog : [];
+  scan.playLog = [
+    entry,
+    ...log.filter((play) => !(play.id === entry.id && Math.abs(play.acc - entry.acc) < 0.01)),
+  ].slice(0, 1500);
 }
 
 /**
@@ -496,6 +512,7 @@ function bootstrap() {
     version: app.getVersion(),
     updates: updater.current(),
     campaign: viewCampaign(campaignStore.load()),
+    campaignArchive: campaignStore.listArchive().map(viewCampaign),
   };
 }
 
@@ -510,10 +527,13 @@ ipcMain.handle('update:install', () => updater.install());
 async function findFinalMap() {
   if (!scan?.ok) return null;
   const comfort = scan.comfortStar ?? 3.5;
+  // API star ratings are base NM stars; the curve is mod-adjusted. Ask for a
+  // map whose base stars match the campaign's effective band.
+  const factor = Math.max(1, Math.min(1.7, Number(scan.modFactor) || 1));
   const base = {
-    minStars: Math.max(1, Math.round((comfort + 0.4) * 10) / 10),
-    maxStars: Math.round((comfort + 1.2) * 10) / 10,
-    target: Math.round((comfort + 0.75) * 10) / 10,
+    minStars: Math.max(1, Math.round((comfort + 0.4) * factor * 10) / 10),
+    maxStars: Math.round((comfort + 1.2) * factor * 10) / 10,
+    target: Math.round((comfort + 0.75) * factor * 10) / 10,
     limit: 12,
     excludeSetIds: installedSetIds(),
   };
@@ -521,9 +541,11 @@ async function findFinalMap() {
   // First try the player's own artists and mappers. If every map they already
   // own is excluded, that pool can run dry — then widen to the taste-filtered
   // general rating instead of silently handing out a library map.
+  // The same likes, hides and filters as the «Карты» tab: the final stage must
+  // not claim to follow the player's taste while ignoring their explicit clicks.
   const attempts = [
-    { ...base, preferences: scan.preferences || null, music: settings.music || '' },
-    { ...base, preferences: null, music: settings.music || '' },
+    { ...base, preferences: scan.preferences || null, music: settings.music || '', filters: settings.mapFilters },
+    { ...base, preferences: null, music: settings.music || '', filters: settings.mapFilters },
   ];
 
   for (const params of attempts) {
@@ -532,7 +554,10 @@ async function findFinalMap() {
       if (!result.ok) continue;
       const pick = result.maps.find(
         (map) =>
-          map.drainTime >= 55 && map.drainTime <= 210 && map.stars >= comfort + 0.35 && map.stars <= comfort + 1.3,
+          map.drainTime >= 55 &&
+          map.drainTime <= 210 &&
+          map.stars >= (comfort + 0.35) * factor &&
+          map.stars <= (comfort + 1.3) * factor,
       );
       if (pick) return pick;
     } catch {
@@ -554,15 +579,107 @@ ipcMain.handle('campaign:plan', async () => {
   const state = buildCampaign(scan, finalMap);
   state.newMapSource = finalMap ? 'osu' : 'library';
   campaignStore.save(state);
+  broadcastData();
   return { ok: true, campaign: viewCampaign(state) };
 });
 
+ipcMain.handle('campaign:swap', (event, index) => {
+  const state = campaignStore.load();
+  const stage = swapCampaignStage(state, scan, Number(index));
+  if (!stage) return { ok: false, error: 'no-alternative', campaign: viewCampaign(state) };
+  campaignStore.save(state);
+  broadcastData();
+  return { ok: true, campaign: viewCampaign(state), stage: stage.index };
+});
+
 ipcMain.handle('campaign:reset', () => {
+  // If the snapshot cannot be written, keep the current run rather than
+  // deleting the only copy of its progress.
+  if (!campaignStore.archiveCurrent()) {
+    return { ok: false, error: 'archive-failed', campaign: viewCampaign(campaignStore.load()) };
+  }
   campaignStore.reset();
+  broadcastData();
   return { ok: true, campaign: null };
 });
 
 ipcMain.handle('campaign:state', () => viewCampaign(campaignStore.load()));
+
+/** Turn a run into a collection inside osu! stable, in stage order. */
+/** Voluntary, local backup. No telemetry: the user chooses the file. */
+ipcMain.handle('profile:export', async () => {
+  try {
+    const picked = await dialog.showSaveDialog(win, {
+      title: 'Экспорт профиля osu! coach',
+      defaultPath: 'osu-coach-profile.json',
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    });
+    if (picked.canceled || !picked.filePath) return { ok: false, cancelled: true };
+    const payload = {
+      app: 'osu-coach',
+      exportedAt: Date.now(),
+      settings,
+      scan,
+      profile,
+      campaign: campaignStore.load(),
+      campaignArchive: campaignStore.listArchive(),
+    };
+    fs.writeFileSync(picked.filePath, JSON.stringify(payload, null, 2));
+    return { ok: true, path: picked.filePath };
+  } catch (err) {
+    return { ok: false, error: String(err.message || err) };
+  }
+});
+
+ipcMain.handle('profile:import', async () => {
+  try {
+    const picked = await dialog.showOpenDialog(win, {
+      title: 'Импорт профиля osu! coach',
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+      properties: ['openFile'],
+    });
+    if (picked.canceled || !picked.filePaths?.length) return { ok: false, cancelled: true };
+    const data = JSON.parse(fs.readFileSync(picked.filePaths[0], 'utf8'));
+    if (data?.app !== 'osu-coach' || !data?.settings) return { ok: false, error: 'not-an-osu-coach-profile' };
+    // Never overwrite the user's own API secret with an empty exported copy.
+    settings = {
+      ...defaults,
+      ...data.settings,
+      apiClientSecret: data.settings.apiClientSecret || settings.apiClientSecret || '',
+    };
+    saveSettings();
+    if (data.scan?.ok) {
+      scan = data.scan;
+      writeJson(scanFile, scan);
+    }
+    if (data.profile?.facts) {
+      profile = data.profile;
+      writeJson(profileFile, profile);
+    }
+    if (data.campaign?.stages?.length) campaignStore.save(data.campaign);
+    if (Array.isArray(data.campaignArchive)) {
+      writeJson(campaignStore.archiveFile, data.campaignArchive);
+    }
+    api.clientId = settings.apiClientId || process.env.OSU_CLIENT_ID || '';
+    api.clientSecret = settings.apiClientSecret || process.env.OSU_CLIENT_SECRET || '';
+    api.user = settings.user;
+    api.token = null;
+    api.cache = null;
+    broadcastData();
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: String(err.message || err) };
+  }
+});
+
+ipcMain.handle('collections:export', async (event, payload) => {
+  if (await osuRunning()) {
+    return { ok: false, error: 'Закрой osu! полностью: при выходе он перезапишет коллекции.' };
+  }
+  const name = String(payload?.name || 'osu! coach — забег').slice(0, 80);
+  const md5s = Array.isArray(payload?.md5s) ? payload.md5s : [];
+  return upsertCollection(path.join(activeOsuDir(), 'collection.db'), name, md5s);
+});
 
 ipcMain.handle('scan', () => rescan());
 
@@ -1027,6 +1144,26 @@ ipcMain.handle('osu:open-map', async (event, payload) => {
     title,
     copied,
   };
+});
+
+/** The share card is copied as a real image, so Discord/Telegram take it with a paste. */
+ipcMain.handle('share:copy', async (event, payload) => {
+  const what = payload?.what === 'text' ? 'text' : 'image';
+  try {
+    if (what === 'text') {
+      await clipboard.writeText(String(payload?.text || ''));
+    } else {
+      const url = String(payload?.image || '');
+      if (!url.startsWith('data:image/png;base64,')) return { ok: false, error: 'bad-image' };
+      const bytes = Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
+      // Electron 45 replaced writeImage with the async ClipboardItem API.
+      const item = new ClipboardItem({ 'image/png': new Blob([bytes], { type: 'image/png' }) });
+      await clipboard.write([item]);
+    }
+    return { ok: true, what };
+  } catch (err) {
+    return { ok: false, error: String(err.message || err) };
+  }
 });
 
 ipcMain.handle('open-external', (event, url) => {

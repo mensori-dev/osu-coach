@@ -45,6 +45,25 @@ export function fmtPlayTime(seconds: number): string {
   return `${m}м`;
 }
 
+/** Real wall-clock span between two attempts, in human Russian. */
+export function fmtSpan(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return '—';
+  const minutes = Math.max(1, Math.round(ms / 60_000));
+  if (minutes < 60) return `${minutes} ${plural(minutes, 'минута', 'минуты', 'минут')}`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    const rest = minutes % 60;
+    return `${hours} ${plural(hours, 'час', 'часа', 'часов')}${
+      rest ? ` ${rest} ${plural(rest, 'минута', 'минуты', 'минут')}` : ''
+    }`;
+  }
+  const days = Math.floor(hours / 24);
+  const rest = hours % 24;
+  return `${days} ${plural(days, 'день', 'дня', 'дней')}${
+    rest ? ` ${rest} ${plural(rest, 'час', 'часа', 'часов')}` : ''
+  }`;
+}
+
 export function accTone(acc: number): 'mint' | 'pink' | 'amber' | 'red' {
   if (acc >= 98) return 'mint';
   if (acc >= 95) return 'pink';

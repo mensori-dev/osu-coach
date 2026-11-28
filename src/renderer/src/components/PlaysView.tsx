@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Bootstrap, FreshPlay, ScanBucket, ScanPlay } from '../types';
+import type { Bootstrap, FreshPlay, ScanBucket, ScanPlay, ScanResult } from '../types';
 import { accTone, fmtNum, fmtTime, plural } from '../utils';
-import { IconArrowRight, IconSpark, IconStar, IconTarget } from './Icons';
+import { IconArrowRight, IconRefresh, IconSpark, IconStar, IconTarget } from './Icons';
 import { PreviewButton } from './Preview';
 import { ReplayCard } from './ReplayCard';
 import { openInOsu } from '../openMap';
@@ -198,6 +198,55 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
     return undefined;
   }, [byId, selected, showFresh, fresh]);
 
+  // The previous run on the same map, not the previous row in the list. The
+  // full local log keeps it even when it happened months ago.
+  const previous = useMemo(() => {
+    if (!selected?.at) return null;
+    const log = scan?.playLog ?? [];
+    const index = log.findIndex((play) => play.id === selected.id && play.at < selected.at);
+    return index >= 0 ? log[index] : null;
+  }, [scan?.playLog, selected]);
+
+  // Best local score on this map before the selected run, with its mods and
+  // date. Not a leaderboard: just the player's own ceiling for this map.
+  const bestEver = useMemo(() => {
+    if (!selected?.at) return null;
+    return (scan?.playLog ?? [])
+      .filter((play) => play.id === selected.id && play.at < selected.at)
+      .reduce<NonNullable<ScanResult['playLog']>[number] | null>(
+        (best, play) => (!best || play.acc > best.acc ? play : best),
+        null,
+      );
+  }, [scan?.playLog, selected]);
+
+  // Soft fatigue signal from measurable things only: accuracy drop and UR
+  // growth across recent runs. Never a diagnosis, always a suggestion.
+  const fatigue = useMemo(() => {
+    const log = scan?.playLog ?? [];
+    if (log.length < 10) return null;
+    const recentRows = log.slice(0, 5);
+    const before = log.slice(5, 15);
+    if (!before.length) return null;
+    const mean = (rows: typeof recentRows, key: 'acc' | 'ur') => {
+      const values = rows.map((play) => play[key]).filter((value): value is number => typeof value === 'number');
+      return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+    };
+    const accNow = mean(recentRows, 'acc');
+    const accBefore = mean(before, 'acc');
+    const urNow = mean(recentRows, 'ur');
+    const urBefore = mean(before, 'ur');
+    const drop = accNow != null && accBefore != null ? accBefore - accNow : 0;
+    const urRise = urNow != null && urBefore != null ? urNow - urBefore : 0;
+    if (drop < 1.5 && urRise < 8) return null;
+    return {
+      drop,
+      urRise,
+      text: `последние пять заходов: точность ${drop >= 0.1 ? `−${fmtNum(drop, 1)} п.п.` : 'почти та же'}, ${
+        urRise >= 1 ? `UR +${fmtNum(urRise, 0)}` : 'UR без роста'
+      }. Похоже, руки забились или пошел тильт. Перерыв 10 минут или карта полегче — вернёмся свежими.`,
+    };
+  }, [scan?.playLog]);
+
   // «Открыть разбор» from the results screen should land on that run, not on
   // whatever happened to be selected last. Selection itself is derived above;
   // this only brings the card into view.
@@ -253,6 +302,16 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
           </div>
         </div>
       </div>
+
+      {fatigue && (
+        <div className="card bd-fatigue">
+          <IconRefresh size={14} />
+          <div>
+            <b>привал, а не героизм</b>
+            <p>{fatigue.text}</p>
+          </div>
+        </div>
+      )}
 
       <div className="bd-grid">
         <div className="card bd-list">
@@ -376,6 +435,77 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
               </div>
             </div>
 
+            {previous && (
+              <div className="bd-compare">
+                <div className="bd-compare-head">
+                  <IconRefresh size={13} />
+                  <b>сравнение с собой</b>
+                  <span>прошлый заход · {when(previous.at)}</span>
+                </div>
+                <div className="bd-compare-grid">
+                  <div>
+                    <span>точность</span>
+                    <b className={selected.acc >= previous.acc ? 'up' : 'down'}>
+                      {selected.acc >= previous.acc ? '+' : ''}
+                      {fmtNum(selected.acc - previous.acc, 2)} п.п.
+                    </b>
+                    <em>
+                      {fmtNum(previous.acc, 2)}% → {fmtNum(selected.acc, 2)}%
+                    </em>
+                  </div>
+                  <div>
+                    <span>промахи</span>
+                    <b className={selected.miss <= previous.miss ? 'up' : 'down'}>
+                      {selected.miss <= previous.miss ? '−' : '+'}
+                      {Math.abs(selected.miss - previous.miss)}
+                    </b>
+                    <em>
+                      {previous.miss} → {selected.miss}
+                    </em>
+                  </div>
+                  <div>
+                    <span>комбо</span>
+                    <b className={selected.combo >= previous.combo ? 'up' : 'down'}>
+                      {selected.combo >= previous.combo ? '+' : ''}
+                      {selected.combo - previous.combo}
+                    </b>
+                    <em>
+                      {previous.combo} → {selected.combo}
+                    </em>
+                  </div>
+                  <div>
+                    <span>моды</span>
+                    <b>{modsText(selected.mods)}</b>
+                    <em>было {modsText(previous.mods)}</em>
+                  </div>
+                </div>
+                <p>
+                  {selected.acc - previous.acc >= 0.25 && selected.miss <= previous.miss
+                    ? 'Вот это и есть рост: точность выше, промахов не стало больше. Закрепи ещё парой заходов.'
+                    : selected.acc - previous.acc >= 0.25
+                      ? 'Точность выросла, но промахи съели часть выгоды. Сначала чистое комбо, потом снова эта карта.'
+                      : selected.acc - previous.acc <= -0.25
+                        ? 'В этот раз просела точность. Сравни моды и усталость — карта та же, значит дело в заходе.'
+                        : 'Почти то же самое. Такое бывает, когда карта уже освоена и потолок рядом.'}
+                </p>
+              </div>
+            )}
+
+            {bestEver && (!previous || previous.at !== bestEver.at) && (
+              <div className="bd-shadow">
+                <IconStar size={13} />
+                <div>
+                  <b>теневой соперник</b>
+                  <p>
+                    Лучший локальный результат на этой карте: <strong>{fmtNum(bestEver.acc, 2)}%</strong> ·{' '}
+                    {bestEver.miss} {plural(bestEver.miss, 'промах', 'промаха', 'промахов')} · {modsText(bestEver.mods)}{' '}
+                    · {when(bestEver.at)}. Сейчас {selected.acc >= bestEver.acc ? '+' : ''}
+                    {fmtNum(selected.acc - bestEver.acc, 2)} п.п. к нему.
+                  </p>
+                </div>
+              </div>
+            )}
+
             <div className="bd-next">
               <div className="bd-next-head">
                 <IconTarget size={13} />
@@ -392,8 +522,8 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
             <div className="bd-see">
               <IconStar size={12} />
               <p>
-                Приложение видит твои нажатия, тайминги, точность и комбо. Расположение кругов и паттерны карты оно не
-                разбирает — для этого нужен разбор самого файла карты, этого пока нет.
+                Этот разбор считает точность, промахи и комбо по сорингам osu!. Паттерны карты и тайминги нажатий
+                смотрит разбор файла .osr ниже — это две разные вещи.
               </p>
             </div>
           </div>

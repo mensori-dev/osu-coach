@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import type { Bootstrap, MapEntry } from '../types';
+import type { Bootstrap, CampaignState, MapEntry } from '../types';
+import { useNow } from '../hooks';
 import { fmtNum, fmtTime, plural } from '../utils';
 import { IconArrowRight, IconSpark, IconStar, IconTarget } from './Icons';
 import { PreviewButton } from './Preview';
@@ -11,6 +12,7 @@ interface Props {
   boot: Bootstrap;
   onOpenMaps: () => void;
   onShowFinale?: () => void;
+  onViewArchive?: (campaign: CampaignState) => void;
 }
 
 interface Goal {
@@ -87,6 +89,36 @@ function pushList(maps: MapEntry[], comfort: number, nextStar: number | null): M
     .slice(0, 6);
 }
 
+/** Weak spots come from the player's own high/low groups, never from a table. */
+function weakSpots(boot: Bootstrap): { label: string; text: string }[] {
+  const out: { label: string; text: string }[] = [];
+  const labels: { key: 'ar' | 'cs' | 'od' | 'bpm' | 'drain'; label: string; unit?: string }[] = [
+    { key: 'ar', label: 'AR' },
+    { key: 'cs', label: 'CS' },
+    { key: 'od', label: 'OD' },
+    { key: 'bpm', label: 'BPM', unit: ' BPM' },
+    { key: 'drain', label: 'длине' },
+  ];
+  for (const item of labels) {
+    const seg = boot.scan?.segments?.[item.key];
+    if (!seg || seg.delta == null || seg.delta >= -0.5 || seg.highN < 5) continue;
+    const cut = item.key === 'drain' ? fmtTime(seg.cut * 1000) : `${fmtNum(seg.cut, 1)}${item.unit ?? ''}`;
+    out.push({
+      label: item.label,
+      text: `на ${item.label} ≥ ${cut} точность на ${fmtNum(Math.abs(seg.delta), 1)} п.п. ниже, чем ниже порога (${seg.highN} заходов)`,
+    });
+  }
+  const overall = boot.scan?.medianAcc ?? 0;
+  for (const mod of boot.scan?.modStats ?? []) {
+    if (mod.mod === 'NM' || overall - mod.acc < 1.5) continue;
+    out.push({
+      label: mod.mod,
+      text: `в ${mod.mod} медиана ${fmtNum(mod.acc, 1)}% — на ${fmtNum(overall - mod.acc, 1)} п.п. ниже общей (${mod.plays} заходов)`,
+    });
+  }
+  return out.slice(0, 5);
+}
+
 function GoalCard({ goal }: { goal: Goal }) {
   const pct = Math.max(4, Math.min(100, goal.value));
   const targetPct = Math.max(4, Math.min(100, goal.target));
@@ -148,11 +180,30 @@ function PlanRow({ map, reason, onOpen }: { map: MapEntry; reason: string; onOpe
   );
 }
 
-export function PlanView({ boot, onOpenMaps, onShowFinale }: Props) {
+export function PlanView({ boot, onOpenMaps, onShowFinale, onViewArchive }: Props) {
   const scan = boot.scan;
   const maps = useMemo(() => scan?.maps ?? [], [scan]);
   const comfort = scan?.comfortStar ?? 3.5;
   const goals = useMemo(() => skillGoals(boot), [boot]);
+  const weak = useMemo(() => weakSpots(boot), [boot]);
+  const now = useNow(60_000);
+  const byId = useMemo(() => new Map(maps.map((map) => [map.id, map])), [maps]);
+
+  const week = useMemo(() => {
+    const rows = (scan?.playLog ?? []).filter((play) => now - play.at <= 7 * 86_400_000);
+    const clean = rows.filter((play) => play.miss === 0).length;
+    const acc = rows.length ? rows.reduce((sum, play) => sum + play.acc, 0) / rows.length : 0;
+    const fresh = new Set(rows.filter((play) => (byId.get(play.id)?.plays ?? 9) <= 1).map((play) => play.id)).size;
+    return { plays: rows.length, clean, acc, fresh };
+  }, [scan?.playLog, byId, now]);
+
+  const mapOfDay = useMemo(
+    () =>
+      maps
+        .filter((map) => map.plays > 0 && map.lastAt > 0 && now - map.lastAt > 14 * 86_400_000)
+        .sort((a, b) => b.bestAcc - a.bestAcc)[0] ?? null,
+    [maps, now],
+  );
   const [note, setNote] = useState('');
   const [mode, setMode] = useState<'run' | 'skills'>('run');
 
@@ -215,7 +266,9 @@ export function PlanView({ boot, onOpenMaps, onShowFinale }: Props) {
 
       {note && <div className="bd-open-note">{note}</div>}
 
-      {mode === 'run' && <Campaign boot={boot} onOpenMaps={onOpenMaps} onShowFinale={onShowFinale} />}
+      {mode === 'run' && (
+        <Campaign boot={boot} onOpenMaps={onOpenMaps} onShowFinale={onShowFinale} onViewArchive={onViewArchive} />
+      )}
 
       {mode === 'skills' && (
         <>
@@ -236,6 +289,67 @@ export function PlanView({ boot, onOpenMaps, onShowFinale }: Props) {
               <GoalCard key={goal.key} goal={goal} />
             ))}
           </div>
+
+          {weak.length > 0 && (
+            <section className="plan-section">
+              <div className="section-title">
+                <IconTarget size={13} /> слабые места
+              </div>
+              <p className="section-note">
+                Группы из твоих же заходов: где точность проседает, а не «ворчунья из таблицы».
+              </p>
+              <div className="card radar-list">
+                {weak.map((item) => (
+                  <div className="radar-row" key={item.label}>
+                    <span className="radar-tag">{item.label}</span>
+                    <span>{item.text}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section className="plan-section">
+            <div className="section-title">
+              <IconSpark size={13} /> неделя
+            </div>
+            <div className="card week-list">
+              {[
+                { label: 'чистых проходов', value: week.clean, goal: 7 },
+                { label: 'новых карт', value: week.fresh, goal: 3 },
+                { label: 'средняя точность', value: Number(fmtNum(week.acc, 1)), goal: 95 },
+              ].map((row) => (
+                <div className="week-row" key={row.label}>
+                  <span>{row.label}</span>
+                  <div className="week-track">
+                    <i style={{ width: `${Math.max(4, Math.min(100, (row.value / row.goal) * 100))}%` }} />
+                  </div>
+                  <b>
+                    {row.value} / {row.goal}
+                  </b>
+                </div>
+              ))}
+              <p className="note">Считаю по последним семи дням из локального лога. Никаких серверов и напоминалок.</p>
+            </div>
+          </section>
+
+          {mapOfDay && (
+            <section className="plan-section">
+              <div className="section-title">
+                <IconStar size={13} /> карта дня
+              </div>
+              <p className="section-note">
+                Играл её давно, а лучший результат был неплохим. Самый дешёвый способ вернуться в форму.
+              </p>
+              <div className="card map-list plan-list">
+                <PlanRow
+                  map={mapOfDay}
+                  reason={`последний раз ${new Date(mapOfDay.lastAt).toLocaleDateString('ru-RU')} · лучший ${fmtNum(mapOfDay.bestAcc, 1)}%`}
+                  onOpen={() => void open(mapOfDay)}
+                />
+              </div>
+            </section>
+          )}
 
           <section className="plan-section">
             <div className="section-title">

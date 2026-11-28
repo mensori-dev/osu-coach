@@ -158,3 +158,30 @@ export function IconCheck({ size = 15 }: IconProps) {
     </svg>
   );
 }
+
+export function IconHeart({ size = 14, className, active = false }: IconProps & { active?: boolean }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill={active ? 'currentColor' : 'none'}
+      stroke="currentColor"
+      strokeWidth="1.8"
+      className={className}
+    >
+      <path d="M12 20s-7.5-4.7-7.5-10A4.4 4.4 0 0 1 12 7.4 4.4 4.4 0 0 1 19.5 10c0 5.3-7.5 10-7.5 10z" />
+    </svg>
+  );
+}
+
+export function IconShare({ size = 14 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <circle cx="18" cy="5" r="2.6" />
+      <circle cx="6" cy="12" r="2.6" />
+      <circle cx="18" cy="19" r="2.6" />
+      <path d="M8.4 10.8l7.3-4.3M8.4 13.2l7.3 4.3" strokeLinecap="round" />
+    </svg>
+  );
+}

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import type { CampaignAttempt, CampaignState, CampaignStage } from '../types';
-import { fmtNum, plural } from '../utils';
-import { IconSpark } from './Icons';
+import { fmtNum, fmtSpan, plural } from '../utils';
+import { IconShare, IconSpark } from './Icons';
+import { shareResult } from '../share';
 
 interface Props {
   campaign: CampaignState;
@@ -29,6 +30,9 @@ interface Stat {
  */
 export function Finale({ campaign, onClose }: Props) {
   const [phase, setPhase] = useState(0);
+  const [sharing, setSharing] = useState(false);
+  const [shareNote, setShareNote] = useState('');
+  const [shareImage, setShareImage] = useState('');
 
   useEffect(() => {
     const timers = [window.setTimeout(() => setPhase(1), 1900), window.setTimeout(() => setPhase(2), 2600)];
@@ -43,13 +47,30 @@ export function Finale({ campaign, onClose }: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  async function share() {
+    if (sharing) return;
+    setSharing(true);
+    setShareNote('');
+    const result = await shareResult(campaign);
+    setSharing(false);
+    if (result.ok) setShareNote('Картинка в буфере — вставь в Discord или Telegram.');
+    else {
+      setShareImage(result.image ?? '');
+      setShareNote(`Не получилось положить в буфер${result.error ? `: ${result.error}` : ''} — скачай файл ниже.`);
+    }
+  }
+
   const data = useMemo(() => {
     const stages = [...campaign.stages].sort((a, b) => a.index - b.index);
     const rows = stages.map((stage) => ({ stage, best: bestOf(stage) }));
     const judged = rows.filter((row): row is { stage: CampaignStage; best: CampaignAttempt } => Boolean(row.best));
 
     const avgAcc = judged.length ? judged.reduce((sum, row) => sum + row.best.acc, 0) / judged.length : 0;
-    const misses = judged.reduce((sum, row) => sum + row.best.miss, 0);
+    // All attempts, not just the best ones: «за весь забег» has to mean it.
+    const misses = stages.reduce(
+      (sum, stage) => sum + stage.attempts.reduce((part, attempt) => part + attempt.miss, 0),
+      0,
+    );
     const attempts = stages.reduce((sum, stage) => sum + stage.attempts.length, 0);
 
     const strong = judged.reduce<{ stage: CampaignStage; best: CampaignAttempt } | null>(
@@ -67,7 +88,7 @@ export function Finale({ campaign, onClose }: Props) {
     const times = stages.flatMap((stage) => stage.attempts.map((attempt) => attempt.at)).filter((at) => at > 0);
     const first = times.length ? Math.min(...times) : 0;
     const last = times.length ? Math.max(...times) : 0;
-    const days = first ? Math.max(1, Math.round((last - first) / 86_400_000)) : 0;
+    const span = first ? Math.max(0, last - first) : 0;
 
     const growth: Stat =
       delta >= 0.3
@@ -98,8 +119,8 @@ export function Finale({ campaign, onClose }: Props) {
       },
       {
         label: 'времени',
-        value: days <= 1 ? 'один вечер' : `${days} ${plural(days, 'день', 'дня', 'дней')}`,
-        note: 'от первой попытки до последней',
+        value: fmtSpan(span),
+        note: span ? 'между первой и последней попыткой' : 'попыток пока не было',
       },
     ];
 
@@ -123,7 +144,7 @@ export function Finale({ campaign, onClose }: Props) {
         className="finale-box"
         role="dialog"
         aria-modal="true"
-        aria-label="забег пройден"
+        aria-label="итог забега"
         initial={{ opacity: 0, y: 26, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 12, scale: 0.98 }}
@@ -131,7 +152,7 @@ export function Finale({ campaign, onClose }: Props) {
       >
         <div className="finale-top">
           <span className="finale-kicker">
-            <IconSpark size={13} /> забег пройден
+            <IconSpark size={13} /> {done === total ? 'забег пройден' : 'итог забега'}
           </span>
           <span className="finale-sub">
             {stages.length} карт · {attempts} {plural(attempts, 'заход', 'захода', 'заходов')}
@@ -205,11 +226,20 @@ export function Finale({ campaign, onClose }: Props) {
         </div>
 
         <div className="finale-foot">
+          <button className="btn ghost finale-share" onClick={() => void share()} disabled={sharing}>
+            <IconShare size={13} /> {sharing ? 'рисую карточку…' : 'поделиться'}
+          </button>
           <button className="btn primary" onClick={onClose}>
             закрыть
           </button>
           <span className="finale-hint">Esc — закрыть. Открыть снова можно в «Плане».</span>
         </div>
+        {shareNote && <p className="finale-share-note">{shareNote}</p>}
+        {shareImage && (
+          <a className="finale-download" href={shareImage} download={`osu-coach-${campaign.createdAt}.png`}>
+            скачать PNG
+          </a>
+        )}
       </motion.div>
     </motion.div>
   );

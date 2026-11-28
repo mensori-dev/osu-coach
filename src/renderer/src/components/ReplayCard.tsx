@@ -211,6 +211,8 @@ function ReplayDetailBlock({
         )}
       </div>
 
+      <SectionHeatmap detail={detail} />
+
       <OffsetChart timeline={detail.offsetTimeline} />
 
       <div className="replay-caveat">
@@ -219,6 +221,46 @@ function ReplayDetailBlock({
         {plural(counts.n100, 'сотка', 'сотки', 'соток')}, {counts.n50}{' '}
         {plural(counts.n50, 'пятидесятка', 'пятидесятки', 'пятидесяток')}. Это официальный счёт из файла.
       </div>
+    </div>
+  );
+}
+
+/** A strip of the whole map: green where it was clean, amber/red where it broke. */
+function SectionHeatmap({ detail }: { detail: ReplayDetail }) {
+  const sections = detail.sections;
+  if (!sections.length) return null;
+  const duration = Math.max(1, ...sections.map((item) => item.endMs));
+  const w = 600;
+  const h = 28;
+  const toneOf = (item: (typeof sections)[number]) => {
+    const bad = item.miss * 3 + (item.avgAbs > 25 ? 1 : 0) + (item.jitter > 22 ? 1 : 0);
+    return bad >= 3 ? 'rh-bad' : bad >= 1 ? 'rh-warn' : 'rh-clean';
+  };
+  return (
+    <div className="replay-heat">
+      <div className="replay-heat-legend">
+        <span>карта по времени</span>
+        <span className="rh-clean">чисто</span>
+        <span className="rh-warn">спорно</span>
+        <span className="rh-bad">провал</span>
+      </div>
+      <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none">
+        {sections.map((item, index) => {
+          const x = (item.startMs / duration) * w;
+          const width = Math.max(2, ((item.endMs - item.startMs) / duration) * w);
+          return <rect key={index} x={x} y={0} width={width} height={h} rx="2" className={toneOf(item)} />;
+        })}
+        {detail.moments.slice(0, 12).map((moment) => (
+          <line
+            key={`${moment.at}-${moment.text}`}
+            x1={(moment.at / duration) * w}
+            x2={(moment.at / duration) * w}
+            y1={0}
+            y2={h}
+            className="rh-mark"
+          />
+        ))}
+      </svg>
     </div>
   );
 }

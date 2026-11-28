@@ -128,8 +128,9 @@ export interface Preferences {
   bpm: Percentiles | null;
   ar: Percentiles | null;
   length: Percentiles | null;
-  creators: { name: string; plays: number }[];
-  artists: { name: string; plays: number }[];
+  /** `maps` counts unique beatmap sets; a name with fewer than three is not a preference. */
+  creators: { name: string; plays: number; maps?: number; weight?: number; last?: number }[];
+  artists: { name: string; plays: number; maps?: number; weight?: number; last?: number }[];
   mods: { mod: string; plays: number }[];
 }
 
@@ -191,9 +192,14 @@ export interface ScanResult {
   segments: {
     ar: SegmentStat | null;
     cs: SegmentStat | null;
+    od: SegmentStat | null;
     bpm: SegmentStat | null;
     drain: SegmentStat | null;
   };
+  /** Base-to-modded star ratio from the player's own boosted plays. */
+  modFactor?: number;
+  modLabel?: string;
+  modStats?: { mod: string; plays: number; acc: number; stars: number }[];
   preferences: Preferences;
   maps: MapEntry[];
   buckets: ScanBucket[];
@@ -206,6 +212,8 @@ export interface ScanResult {
     bestAcc: number;
   }[];
   recent: ScanPlay[];
+  /** Every scored play, newest first — for comparing with an earlier run on the same map. */
+  playLog?: { id: number; at: number; acc: number; miss: number; combo: number; mods: string[]; ur?: number | null }[];
   daily: { day: string; plays: number; acc: number }[];
   hours: number[];
   playSeconds: number;
@@ -287,6 +295,8 @@ export interface MapFilters {
   rankedOnly: boolean;
   hideArtists: string[];
   hideMappers: string[];
+  likedArtists: string[];
+  likedMappers: string[];
 }
 
 export interface Settings {
@@ -465,6 +475,10 @@ export interface ReplayResult {
 export interface CampaignMap {
   id: number;
   setId: number;
+  md5?: string;
+  /** Stars after the player's typical mods, used for every target. */
+  baseStars?: number;
+  mod?: string;
   title: string;
   artist: string;
   diff: string;
@@ -485,10 +499,30 @@ export interface CampaignAttempt {
   live?: boolean;
 }
 
+export interface StageWhy {
+  bandLo: number;
+  bandHi: number;
+  head: number;
+  familiar: boolean;
+  fresh: boolean;
+  curveAcc: number | null;
+  curveN: number;
+  usualMiss: number;
+  cushion: number;
+  missRate: number;
+  notes: number;
+  lengthSec: number;
+  source: 'library' | 'new';
+  modFactor: number;
+  modLabel: string;
+}
+
 export interface CampaignStage {
   index: number;
   map: CampaignMap;
   source: 'library' | 'new';
+  /** All the numbers behind the criteria, so «почему эта карта» can explain itself. */
+  why?: StageWhy;
   targetAcc: number;
   /** The player's own accuracy at this map's star rating, from the scan. */
   curveAcc?: number | null;
@@ -512,6 +546,10 @@ export interface CampaignState {
   records: Record<string, number>;
   recordsSeeded: boolean;
   newMapSource?: 'osu' | 'library';
+  modFactor?: number;
+  modLabel?: string;
+  /** Set when the run was moved into the archive by «собрать заново». */
+  archivedAt?: number;
   progress: { done: number; total: number };
 }
 
@@ -545,6 +583,7 @@ export interface Bootstrap {
   version: string;
   updates?: UpdateState;
   campaign?: CampaignState | null;
+  campaignArchive?: CampaignState[];
 }
 
 export interface Bridge {
@@ -575,6 +614,22 @@ export interface Bridge {
   campaignPlan: () => Promise<{ ok: boolean; error?: string; campaign: CampaignState | null }>;
   campaignReset: () => Promise<{ ok: boolean; campaign: null }>;
   campaignState: () => Promise<CampaignState | null>;
+  campaignSwap: (
+    index: number,
+  ) => Promise<{ ok: boolean; error?: string; campaign: CampaignState | null; stage?: number }>;
+  shareCopy: (payload: {
+    what: 'image' | 'text';
+    image?: string;
+    text?: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  exportCollection: (payload: { name: string; md5s: string[] }) => Promise<{
+    ok: boolean;
+    error?: string;
+    maps?: number;
+    count?: number;
+  }>;
+  exportProfile: () => Promise<{ ok: boolean; cancelled?: boolean; error?: string; path?: string }>;
+  importProfile: () => Promise<{ ok: boolean; cancelled?: boolean; error?: string }>;
   onRecord: (cb: (records: RecordEvent[]) => void) => () => void;
   updates: {
     state: () => Promise<UpdateState>;

@@ -49,13 +49,24 @@ function shareOf(plays: number, total: number): number {
 function buildFacts(scan: ScanResult): { tag: string; big: string; text: string; tone: string }[] {
   const prefs = scan.preferences;
   const topArtist = prefs?.artists?.[0];
-  const topCreator = prefs?.creators?.[0];
   const topRepeated = scan.topRepeated?.[0];
   const hours = scan.hours ?? Array.from({ length: 24 }, () => 0);
   const total = scan.playsTotal || 1;
   const night =
     hours.slice(22).reduce((sum, value) => sum + value, 0) + hours.slice(0, 6).reduce((sum, value) => sum + value, 0);
   const peakHour = hours.indexOf(Math.max(...hours));
+  const byHour = new Map<number, number[]>();
+  for (const play of scan.playLog ?? []) {
+    if (!play.at) continue;
+    const hour = new Date(play.at).getHours();
+    const list = byHour.get(hour) ?? [];
+    list.push(play.acc);
+    byHour.set(hour, list);
+  }
+  const bestHour = [...byHour.entries()]
+    .filter(([, accs]) => accs.length >= 5)
+    .map(([hour, accs]) => ({ hour, acc: accs.reduce((a, b) => a + b, 0) / accs.length, n: accs.length }))
+    .sort((a, b) => b.acc - a.acc)[0];
   const hoursPlayed = (scan.playSeconds || 0) / 3600;
   const unplayed = (scan.maps ?? []).filter((map) => map.plays === 0);
   const example = unplayed[Math.floor(unplayed.length / 3)] ?? unplayed[0];
@@ -70,9 +81,7 @@ function buildFacts(scan: ScanResult): { tag: string; big: string; text: string;
       tag: 'музыка',
       big: `${fmtInt(topArtist.plays)}`,
       text: `плеев на ${topArtist.name}. Это ${shareOf(topArtist.plays, total)}% твоих плеев. ${
-        shareOf(topArtist.plays, total) >= 15
-          ? 'Личный саундтрек, отрицать бесполезно.'
-          : 'Но вкус не зациклен на одном.'
+        shareOf(topArtist.plays, total) >= 15 ? 'Часто возвращаешься к этому артисту.' : 'Но вкус не зациклен на одном.'
       }`,
       tone: 'var(--pink)',
     });
@@ -86,19 +95,10 @@ function buildFacts(scan: ScanResult): { tag: string; big: string; text: string;
         ? 'Плейлист длиннее, чем сессия.'
         : uniqueArtists > 40
           ? 'И новое пробуешь, и старое не бросаешь.'
-          : 'Круг узкий: нашёл любимое и добиваешь до дыр.'
+          : 'Круг узкий: играешь в основном одних артистов.'
     }`,
     tone: 'var(--violet)',
   });
-
-  if (topCreator) {
-    facts.push({
-      tag: 'маппер',
-      big: `${fmtInt(topCreator.plays)}`,
-      text: `плеев от ${topCreator.name}. Его паттерны ты узнаёшь с закрытыми глазами.`,
-      tone: 'var(--blue)',
-    });
-  }
 
   if (topRepeated) {
     facts.push({
@@ -128,6 +128,15 @@ function buildFacts(scan: ScanResult): { tag: string; big: string; text: string;
     }`,
     tone: 'var(--mint)',
   });
+
+  if (bestHour && bestHour.acc - scan.medianAcc >= 0.5) {
+    facts.push({
+      tag: 'лучшее время',
+      big: `${bestHour.hour}:00`,
+      text: `медиана ${fmtNum(bestHour.acc, 1)}% по ${bestHour.n} заходам — на ${fmtNum(bestHour.acc - scan.medianAcc, 1)} п.п. выше обычной. Если можешь, садись в это время.`,
+      tone: 'var(--mint)',
+    });
+  }
 
   facts.push({
     tag: 'в картах',
@@ -168,18 +177,18 @@ function buildFacts(scan: ScanResult): { tag: string; big: string; text: string;
 
 function MusicPortrait({ scan, settings }: { scan: ScanResult; settings: Settings }) {
   const artists = (scan.preferences?.artists ?? []).slice(0, 5);
-  const topCreator = scan.preferences?.creators?.[0];
+  const tracks = (scan.topRepeated ?? []).slice(0, 3).map((item) => `«${item.title}»`);
   const total = scan.playsTotal || 1;
   const topThree = artists.slice(0, 3);
   const topThreePlays = topThree.reduce((sum, item) => sum + item.plays, 0);
   const max = Math.max(1, artists[0]?.plays ?? 1);
 
   const conclusion = topThree.length
-    ? `Твой топ-3: ${topThree.map((item) => item.name).join(', ')}. На них ${shareOf(topThreePlays, total)}% всех плеев. ${
+    ? `Чаще всего играешь ${topThree.map((item) => item.name).join(', ')}. На них ${shareOf(topThreePlays, total)}% всех плеев. ${
         topThreePlays / total >= 0.35
-          ? 'Круг узкий: ты нашёл любимое и добиваешь до дыр.'
+          ? 'Круг узкий: ты возвращаешься к одним и тем же артистам.'
           : 'Круг широкий: тебе заходит почти всё, что попадает в руки.'
-      }${topCreator ? ` Любимый маппер — ${topCreator.name}, ${topCreator.plays} плеев.` : ''}${
+      }${tracks.length ? ` Из отдельных карт чаще всего возвращаешься к ${tracks.join(', ')}.` : ''}${
         settings.music ? ` Сам ты говоришь, что слушаешь: ${settings.music}.` : ''
       }`
     : 'Пока мало данных для музыкального портрета. Сыграй ещё несколько карт и обнови сканирование.';
@@ -188,7 +197,7 @@ function MusicPortrait({ scan, settings }: { scan: ScanResult; settings: Setting
     <div className="card music-card">
       <div className="music-head">
         <div className="card-title">музыкальный портрет</div>
-        <span className="music-note">по твоим локальным плеям, без ИИ</span>
+        <span className="music-note">по числу плеев на разных картах, без ИИ</span>
       </div>
 
       <div className="music-body">

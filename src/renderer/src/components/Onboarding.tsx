@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { Annoy, Bootstrap, Device, Goal, ModPref, PlayStyle, Settings, Tapping } from '../types';
+import { bridge } from '../hooks';
 import { fmtInt, fmtNum } from '../utils';
 import { IconArrowRight, IconCheck, IconRefresh, IconSpark } from './Icons';
 
@@ -80,6 +81,7 @@ export function Onboarding({ boot, onPatch, onScan }: Props) {
   const [modPref, setModPref] = useState<ModPref>(boot.settings.modPref);
   const [music, setMusic] = useState(boot.settings.music);
   const [annoy, setAnnoy] = useState<Annoy>(boot.settings.annoy);
+  const [tosuNote, setTosuNote] = useState('');
 
   const scan = boot.scan;
   const detected = Boolean(scan?.ok);
@@ -387,6 +389,33 @@ export function Onboarding({ boot, onPatch, onScan }: Props) {
                     <button className="btn" onClick={onScan}>
                       <IconRefresh /> {detected ? 'пересканировать' : 'найти мои плеи'}
                     </button>
+                  </div>
+
+                  <div className="onboard-tosu">
+                    <div>
+                      <span>tosu</span>
+                      <b>{boot.tosu.connected ? 'на связи' : 'не подключён'}</b>
+                    </div>
+                    <button
+                      className="btn ghost"
+                      onClick={() => {
+                        setTosuNote('');
+                        void bridge.launchTosu().then((result) => {
+                          setTosuNote(
+                            result.ok
+                              ? result.already
+                                ? 'tosu уже запущен.'
+                                : 'tosu запущен. Если статус не обновился, нажми «проверить» ещё раз.'
+                              : result.notFound
+                                ? 'tosu.exe не найден. Укажи путь в настройках.'
+                                : `Запустить не вышло: ${result.error || 'ошибка'}`,
+                          );
+                        });
+                      }}
+                    >
+                      {boot.tosu.connected ? 'проверить' : 'запустить tosu'}
+                    </button>
+                    {tosuNote && <p className="note">{tosuNote}</p>}
                   </div>
 
                   {detected ? (

@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
-import type { Bootstrap, FreshPlay, Settings } from './types';
+import type { Bootstrap, CampaignState, FreshPlay, Settings } from './types';
 import { bridge, useLive } from './hooks';
 import { TitleBar, type Tab } from './components/TitleBar';
 import { LiveView } from './components/LiveView';
@@ -129,6 +129,8 @@ export default function App() {
   // map ends. Keep the finished run in memory until the db catches up.
   const [fresh, setFresh] = useState<FreshPlay | null>(null);
   const [finaleOpen, setFinaleOpen] = useState(false);
+  /** Which run the finale is showing: the live one or an archived snapshot. */
+  const [finaleCampaign, setFinaleCampaign] = useState<CampaignState | null>(null);
   const prevState = useRef<string | null>(null);
   const liveRef = useRef(live);
   useEffect(() => {
@@ -194,15 +196,28 @@ export default function App() {
   // and never again on the next launch unless the run is rebuilt.
   useEffect(() => {
     if (!campaignDone || !finaleKey || finaleSeen === finaleKey) return;
-    const timer = window.setTimeout(() => setFinaleOpen(true), 1400);
+    const timer = window.setTimeout(() => {
+      setFinaleCampaign(campaign);
+      setFinaleOpen(true);
+    }, 1400);
     return () => window.clearTimeout(timer);
-  }, [campaignDone, finaleKey, finaleSeen]);
+  }, [campaign, campaignDone, finaleKey, finaleSeen]);
 
-  const showFinale = useCallback(() => setFinaleOpen(true), []);
+  // No argument means the current run; an archived snapshot opens the same
+  // overlay in read-only mode and never touches finaleSeen.
+  const showFinale = useCallback(
+    (target?: CampaignState) => {
+      setFinaleCampaign(target ?? campaign ?? null);
+      setFinaleOpen(true);
+    },
+    [campaign],
+  );
   const closeFinale = useCallback(() => {
     setFinaleOpen(false);
-    if (finaleKey && finaleSeen !== finaleKey) void patch({ finaleSeen: finaleKey });
-  }, [finaleKey, finaleSeen, patch]);
+    if (finaleCampaign?.createdAt === finaleKey && finaleKey && finaleSeen !== finaleKey) {
+      void patch({ finaleSeen: finaleKey });
+    }
+  }, [finaleCampaign, finaleKey, finaleSeen, patch]);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -263,7 +278,7 @@ export default function App() {
 
               {tab === 'plan' &&
                 (boot ? (
-                  <MemoPlan boot={boot} onOpenMaps={goMaps} onShowFinale={showFinale} />
+                  <MemoPlan boot={boot} onOpenMaps={goMaps} onShowFinale={showFinale} onViewArchive={showFinale} />
                 ) : (
                   <div className="empty">Читаю данные…</div>
                 ))}
@@ -277,7 +292,12 @@ export default function App() {
 
               {tab === 'maps' &&
                 (boot ? (
-                  <MemoMapFinder boot={boot} onScan={rescan} liveMapId={live?.beatmap?.id ?? 0} />
+                  <MemoMapFinder
+                    boot={boot}
+                    onScan={rescan}
+                    liveMapId={live?.beatmap?.id ?? 0}
+                    onPatchSettings={patch}
+                  />
                 ) : (
                   <div className="empty">Читаю данные…</div>
                 ))}
@@ -309,7 +329,7 @@ export default function App() {
         <AnimatePresence>{tourOpen && boot && <Tutorial onTab={setTab} onClose={closeTour} />}</AnimatePresence>
 
         <AnimatePresence>
-          {finaleOpen && campaign && <Finale campaign={campaign} onClose={closeFinale} />}
+          {finaleOpen && finaleCampaign && <Finale campaign={finaleCampaign} onClose={closeFinale} />}
         </AnimatePresence>
 
         <AnimatePresence>

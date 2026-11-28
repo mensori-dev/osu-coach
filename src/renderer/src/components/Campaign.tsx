@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Bootstrap, CampaignStage, CampaignState } from '../types';
 import { bridge } from '../hooks';
 import { fmtNum, fmtTime, plural } from '../utils';
-import { IconArrowRight, IconDownload, IconSpark, IconStar, IconTarget } from './Icons';
+import { IconArrowRight, IconDownload, IconRefresh, IconSpark, IconStar, IconTarget } from './Icons';
 import { PreviewButton } from './Preview';
 import { openInOsu } from '../openMap';
 
@@ -10,6 +10,7 @@ interface Props {
   boot: Bootstrap;
   onOpenMaps: () => void;
   onShowFinale?: () => void;
+  onViewArchive?: (campaign: CampaignState) => void;
 }
 
 function dayKey(date: Date): string {
@@ -32,6 +33,88 @@ function dayStreak(daily: { day: string }[]): number {
 
 function attemptLine(acc: number, miss: number): string {
   return `${fmtNum(acc, 1)}% · ${miss} ${plural(miss, 'промах', 'промаха', 'промахов')}`;
+}
+
+function needLine(stage: CampaignStage): string {
+  const needAcc = Math.max(0, Math.round((stage.targetAcc - (stage.best?.acc ?? 0)) * 100) / 100);
+  const needMiss = Math.max(0, (stage.best?.miss ?? 0) - stage.maxMiss);
+  if (!needAcc && !needMiss) return 'Ещё раз — и зачтётся.';
+  const parts: string[] = [];
+  if (needAcc) parts.push(`+${fmtNum(needAcc, 2)} п.п. точности`);
+  if (needMiss) parts.push(`−${needMiss} ${plural(needMiss, 'промах', 'промаха', 'промахов')}`);
+  return `До зачёта: ${parts.join(' и ')}.`;
+}
+
+/** The arithmetic behind one stage, in plain words and with the real numbers. */
+function WhyBlock({ stage, campaign }: { stage: CampaignStage; campaign: CampaignState }) {
+  const why = stage.why;
+  if (!why) return <p className="run-why">Критерии этого этапа посчитаны до обновления правил — пересобери забег.</p>;
+
+  const lo = fmtNum(campaign.comfortStar + why.bandLo, 1);
+  const hi = fmtNum(campaign.comfortStar + why.bandHi, 1);
+  const rawMiss = why.usualMiss + why.cushion;
+  const band = why.fresh
+    ? 'новая карта выше комфорта'
+    : why.familiar
+      ? 'знакомая карта рядом с комфортом'
+      : 'шаг выше комфорта';
+
+  return (
+    <div className="run-why">
+      <p>
+        <b>Карта.</b> {band}: цель — полоса {lo}–{hi}★ при комфорте {fmtNum(campaign.comfortStar, 1)}★, сама карта{' '}
+        {fmtNum(stage.map.stars, 1)}★
+        {why.modFactor > 1 ? ` (с учётом ${why.modLabel}, ×${fmtNum(why.modFactor, 2)})` : ''}. Длина{' '}
+        {fmtTime(why.lengthSec * 1000)}, {why.source === 'new' ? 'подобрана в osu!' : 'из твоей базы'}.
+      </p>
+      <p>
+        <b>Точность.</b>{' '}
+        {why.curveAcc != null
+          ? `на ${fmtNum(stage.map.stars, 1)}★ ты обычно даёшь ${fmtNum(why.curveAcc, 1)}% — это по ${why.curveN} ${plural(why.curveN, 'заходу', 'заходам', 'заходов')}`
+          : `кривой пока мало данных, за базу взята ${fmtNum(campaign.baseAcc, 1)}%`}
+        . {why.head > 0 ? `Надбавка +${fmtNum(why.head, 1)} п.п.` : 'Надбавки нет — сложность и так выше'}, итого цель{' '}
+        {fmtNum(stage.targetAcc, 1)}%.
+      </p>
+      <p>
+        <b>Промахи.</b> Твой обычный процент {fmtNum(why.missRate, 1)}% × ≈{why.notes} нот ≈ {why.usualMiss}, плюс{' '}
+        {why.cushion} {plural(why.cushion, 'запас', 'запаса', 'запасов')} → лимит {stage.maxMiss}
+        {rawMiss !== stage.maxMiss ? ' (ограничили диапазоном 2–15)' : ''}. После двух провалов цель снижается до 0.6% и
+        лимит вырастает на один.
+      </p>
+    </div>
+  );
+}
+
+function ArchiveList({ items, onOpen }: { items: CampaignState[]; onOpen?: (campaign: CampaignState) => void }) {
+  if (!items.length) return null;
+  return (
+    <section className="run-archive">
+      <div className="section-title">архив забегов · последние 12</div>
+      <div className="card run-archive-list">
+        {items.map((item) => {
+          const bests = item.stages
+            .map((stage) => stage.best?.acc ?? stage.attempts[stage.attempts.length - 1]?.acc ?? 0)
+            .filter((value) => value > 0);
+          const archiveAvg = bests.length ? bests.reduce((sum, value) => sum + value, 0) / bests.length : 0;
+          const when = new Date(item.archivedAt ?? item.createdAt).toLocaleDateString('ru-RU', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          });
+          return (
+            <button key={item.createdAt} className="run-archive-row" onClick={() => onOpen?.(item)}>
+              <span className="run-archive-when">{when}</span>
+              <span className="run-archive-score">
+                {item.progress.done}/{item.progress.total}
+              </span>
+              <span className="run-archive-acc">{archiveAvg ? `${fmtNum(archiveAvg, 2)}%` : '—'}</span>
+              <span className="run-archive-go">смотреть финал →</span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
 }
 
 interface Verdict {
@@ -97,9 +180,11 @@ function verdictOf(campaign: CampaignState): Verdict | null {
   };
 }
 
-export function Campaign({ boot, onOpenMaps, onShowFinale }: Props) {
+export function Campaign({ boot, onOpenMaps, onShowFinale, onViewArchive }: Props) {
   const scan = boot.scan;
   const [local, setLocal] = useState<CampaignState | null>(null);
+  const [openWhy, setOpenWhy] = useState<number | null>(null);
+  const [swapping, setSwapping] = useState(0);
   const [clearedAt, setClearedAt] = useState(0);
   const [loading, setLoading] = useState(false);
   const [note, setNote] = useState('');
@@ -167,6 +252,11 @@ export function Campaign({ boot, onOpenMaps, onShowFinale }: Props) {
     [scan?.maps],
   );
 
+  const archive = useMemo(
+    () => (boot.campaignArchive ?? []).filter((item) => item.createdAt !== campaign?.createdAt),
+    [boot.campaignArchive, campaign?.createdAt],
+  );
+
   const minutes = useMemo(() => {
     if (!stages.length) return 0;
     const seconds = stages.reduce((sum, stage) => sum + stage.map.drainTime, 0);
@@ -200,6 +290,45 @@ export function Campaign({ boot, onOpenMaps, onShowFinale }: Props) {
     if (message) setNote(message.text);
   }
 
+  async function toCollection() {
+    const md5s = stages.map((stage) => stage.map.md5).filter((item): item is string => Boolean(item));
+    if (!md5s.length || !campaign) {
+      setNote('В забеге нет карт с локальным хэшем — пересканируй базу osu!.');
+      return;
+    }
+    const name = `osu! coach — забег ${new Date(campaign.createdAt).toLocaleDateString('ru-RU')}`;
+    setNote('');
+    try {
+      const result = await bridge.exportCollection({ name, md5s });
+      setNote(
+        result.ok
+          ? `Коллекция «${name}» создана: ${result.maps} ${plural(result.maps ?? 0, 'карта', 'карты', 'карт')}. Открой её в osu!.`
+          : `Не вышло: ${result.error || 'ошибка'}.`,
+      );
+    } catch (err) {
+      setNote(`Не вышло: ${err instanceof Error ? err.message : String(err)}.`);
+    }
+  }
+
+  async function swap(stage: CampaignStage) {
+    setSwapping(stage.index);
+    setNote('');
+    try {
+      const result = await bridge.campaignSwap(stage.index);
+      if (result.ok && result.campaign) {
+        setLocal(result.campaign);
+        setOpenWhy(null);
+        setNote('Карта заменена с той же целью по сложности. Старые попытки сбросились — они были на другой карте.');
+      } else {
+        setNote('В этой полосе не нашлось другой свободной карты. Попробуй «другие» в поиске карт.');
+      }
+    } catch (err) {
+      setNote(`Заменить не вышло: ${err instanceof Error ? err.message : String(err)}.`);
+    } finally {
+      setSwapping(0);
+    }
+  }
+
   async function rebuild() {
     setClearedAt(Date.now());
     setLocal(null);
@@ -220,27 +349,31 @@ export function Campaign({ boot, onOpenMaps, onShowFinale }: Props) {
 
   if (!campaign) {
     return (
-      <div className="run-intro card">
-        <div className="run-intro-mark">
-          <IconSpark size={18} />
+      <>
+        <div className="run-intro card">
+          <div className="run-intro-mark">
+            <IconSpark size={18} />
+          </div>
+          <div>
+            <b>{loading ? 'собираю забег…' : 'забег на вечер'}</b>
+            <p>
+              До семи карт подряд, от твоего комфорта и выше. Цель по точности и промахам считается из твоих же
+              результатов, а не из таблицы сложности. Ретраи без лимита, в зачёт идёт лучшая попытка.
+            </p>
+            <p className="note">
+              Этапы отмечаются сами, как только osu! запишет счёт. Финальную подберу в osu!, если есть сеть и ключи;
+              иначе возьму из твоей базы.
+            </p>
+            {!loading && (
+              <button className="btn" onClick={() => void plan()}>
+                <IconTarget size={14} /> собрать забег
+              </button>
+            )}
+          </div>
+          {note && <div className="bd-open-note">{note}</div>}
         </div>
-        <div>
-          <b>{loading ? 'собираю забег…' : 'забег на вечер'}</b>
-          <p>
-            Семь карт подряд, от твоего комфорта и выше. Цель по точности и промахам считается из твоих же результатов,
-            а не из таблицы сложности. Ретраи без лимита, в зачёт идёт лучшая попытка.
-          </p>
-          <p className="note">
-            Этапы отмечаются сами, как только osu! запишет счёт. Финальная карта — новая, под твой вкус.
-          </p>
-          {!loading && (
-            <button className="btn" onClick={() => void plan()}>
-              <IconTarget size={14} /> собрать забег
-            </button>
-          )}
-        </div>
-        {note && <div className="bd-open-note">{note}</div>}
-      </div>
+        <ArchiveList items={archive} onOpen={onViewArchive} />
+      </>
     );
   }
 
@@ -254,6 +387,9 @@ export function Campaign({ boot, onOpenMaps, onShowFinale }: Props) {
           <div className="run-sub">
             комфорт {fmtNum(campaign.comfortStar, 1)}★ · база точности {fmtNum(campaign.baseAcc, 1)}% · ≈{minutes}{' '}
             {plural(minutes, 'минута', 'минуты', 'минут')}
+            {(campaign.modFactor ?? 1) > 1
+              ? ` · звёзды с учётом ${campaign.modLabel ?? 'модов'} ×${fmtNum(campaign.modFactor ?? 1, 2)}`
+              : ''}
             {streak > 1 ? ` · ${streak} ${plural(streak, 'день', 'дня', 'дней')} подряд` : ''}
           </div>
         </div>
@@ -346,17 +482,25 @@ export function Campaign({ boot, onOpenMaps, onShowFinale }: Props) {
                 )}
               </div>
 
+              <button
+                className={'run-why-toggle' + (openWhy === stage.index ? ' on' : '')}
+                onClick={() => setOpenWhy((value) => (value === stage.index ? null : stage.index))}
+              >
+                {openWhy === stage.index ? 'скрыть объяснение' : 'почему эта карта'}
+              </button>
+              {openWhy === stage.index && <WhyBlock stage={stage} campaign={campaign} />}
+
               {state === 'current' && (
                 <>
                   <p className="run-hint">
                     {stage.attempts.length
-                      ? `Пока не зачтено. Лучшая попытка: ${attemptLine(stage.best?.acc ?? 0, stage.best?.miss ?? 0)}. Ещё раз — и зачтётся.`
+                      ? `Пока не зачтено. Лучшая попытка: ${attemptLine(stage.best?.acc ?? 0, stage.best?.miss ?? 0)}. ${needLine(stage)}`
                       : 'Сыграй карту. Этап отметится сам, как только osu! запишет счёт — реплей и кнопки не нужны.'}
                   </p>
                   {!!stage.relief && (
                     <p className="run-relief">
-                      план отпустил: {stage.relief} {plural(stage.relief, 'раз', 'раза', 'раз')} по 0.6% и одному
-                      промаху, потому что два раза подряд мимо.
+                      план отпустил: {stage.relief} {plural(stage.relief, 'раз', 'раза', 'раз')} до 0.6% и одному
+                      промаху, потому что накопилось по два провала.
                     </p>
                   )}
                   {stage.attempts.length > 0 && (
@@ -386,6 +530,14 @@ export function Campaign({ boot, onOpenMaps, onShowFinale }: Props) {
                       </button>
                     )}
                     <PreviewButton setId={stage.map.setId} className="online-preview" size={12} />
+                    <button
+                      className="btn ghost run-swap"
+                      disabled={swapping === stage.index}
+                      onClick={() => void swap(stage)}
+                      title="Подобрать другую карту из этой же полосы"
+                    >
+                      <IconRefresh size={13} /> {swapping === stage.index ? 'ищу…' : 'заменить карту'}
+                    </button>
                     {isNew && (
                       <span className="run-new-note">
                         {campaign.newMapSource === 'osu'
@@ -436,7 +588,12 @@ export function Campaign({ boot, onOpenMaps, onShowFinale }: Props) {
         </section>
       )}
 
+      <ArchiveList items={archive} onOpen={onViewArchive} />
+
       <div className="run-foot">
+        <button className="link-btn" onClick={() => void toCollection()}>
+          в коллекцию osu!
+        </button>
         <button className="link-btn" onClick={() => void rebuild()}>
           собрать забег заново
         </button>
