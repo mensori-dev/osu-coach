@@ -1,6 +1,7 @@
 import type { Bootstrap, ScanResult, Settings } from '../types';
 import { fmtInt, fmtNum } from '../utils';
 import { IconRefresh, IconSpark } from './Icons';
+import { Card } from './ui';
 
 interface Props {
   boot: Bootstrap;
@@ -349,7 +350,7 @@ export function ProfileView({ boot, onScan }: Props) {
         <>
           <MusicPortrait scan={scan} settings={boot.settings} />
 
-          <div className="card profile-facts-card">
+          <Card className="profile-facts-card">
             <div className="facts-head">
               <div className="card-title">интересные факты</div>
               <span className="facts-note">всё считается по твоим скорам</span>
@@ -376,7 +377,7 @@ export function ProfileView({ boot, onScan }: Props) {
                 </div>
               ))}
             </div>
-          </div>
+          </Card>
 
           <div className="profile-grid">
             <GoalCard boot={boot} />

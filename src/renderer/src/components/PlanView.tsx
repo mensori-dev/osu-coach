@@ -6,6 +6,7 @@ import { IconArrowRight, IconSpark, IconStar, IconTarget } from './Icons';
 import { PreviewButton } from './Preview';
 import { NextStepBanner } from './Progress';
 import { Campaign } from './Campaign';
+import { Segmented } from './ui';
 import { openInOsu } from '../openMap';
 
 interface Props {
@@ -250,14 +251,15 @@ export function PlanView({ boot, onOpenMaps, onShowFinale, onViewArchive }: Prop
           </div>
         </div>
         <div className="plan-head-actions">
-          <div className="seg">
-            <button className={mode === 'run' ? 'on' : ''} onClick={() => setMode('run')}>
-              забег
-            </button>
-            <button className={mode === 'skills' ? 'on' : ''} onClick={() => setMode('skills')}>
-              навыки
-            </button>
-          </div>
+          <Segmented
+            label="режим плана"
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: 'run', label: 'забег' },
+              { value: 'skills', label: 'навыки' },
+            ]}
+          />
           <button className="btn ghost" onClick={onOpenMaps}>
             <IconSpark size={13} /> новые карты
           </button>

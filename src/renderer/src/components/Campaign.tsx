@@ -5,6 +5,7 @@ import { fmtNum, fmtTime, plural } from '../utils';
 import { IconArrowRight, IconDownload, IconRefresh, IconSpark, IconStar, IconTarget } from './Icons';
 import { PreviewButton } from './Preview';
 import { openInOsu } from '../openMap';
+import { Hint, SectionTitle } from './ui';
 
 interface Props {
   boot: Bootstrap;
@@ -96,7 +97,7 @@ function ArchiveList({ items, onOpen }: { items: CampaignState[]; onOpen?: (camp
   if (!items.length) return null;
   return (
     <section className="run-archive">
-      <div className="section-title">архив забегов · последние 12</div>
+      <SectionTitle>архив забегов · последние 12</SectionTitle>
       <div className="card run-archive-list">
         {items.map((item) => {
           const bests = item.stages
@@ -359,7 +360,7 @@ export function Campaign({ boot, onOpenMaps, onShowFinale, onViewArchive }: Prop
       <div className="card maps-empty">
         <IconTarget size={22} />
         <b>Забег пока не собрать</b>
-        <p className="note">Сначала прочитай базу osu! — этапы собираются из твоих карт и твоего комфорта.</p>
+        <Hint>Сначала прочитай базу osu! — этапы собираются из твоих карт и твоего комфорта.</Hint>
       </div>
     );
   }
@@ -634,9 +635,9 @@ export function Campaign({ boot, onOpenMaps, onShowFinale, onViewArchive }: Prop
 
       {records.length > 0 && (
         <section className="run-records">
-          <div className="section-title">
+          <SectionTitle>
             <IconStar size={13} /> личные рекорды
-          </div>
+          </SectionTitle>
           <div className="card run-record-list">
             {records.map((map) => (
               <div className="run-record" key={map.id}>

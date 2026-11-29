@@ -7,6 +7,7 @@ import { MomentumCard, StarLadder } from './Progress';
 import { TipCard } from './TipCard';
 import { WarmupCard } from './WarmupCard';
 import { IconChart, IconRefresh, IconSpark, IconTarget } from './Icons';
+import { Stat } from './ui';
 
 interface Props {
   boot: Bootstrap;
@@ -110,15 +111,6 @@ export function Dashboard({ boot, live, onRefresh, onTab }: Props) {
           <div className="empty">Нет данных API. Проверь ключи и ник в настройках, потом нажми обновить.</div>
         )}
       </div>
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="stat">
-      <span>{label}</span>
-      <b>{value}</b>
     </div>
   );
 }
