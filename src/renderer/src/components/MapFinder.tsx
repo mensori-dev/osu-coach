@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Bootstrap, MapEntry, MapFilters, MapSearchResult, MapSuggestion, Settings } from '../types';
 import { bridge, useNow } from '../hooks';
 import { fmtInt, fmtNum, fmtTime, plural } from '../utils';
@@ -232,12 +232,14 @@ function OnlineRow({
               className={'map-hide map-like' + (likedArtist || likedMapper ? ' on' : '')}
               title="нравится — подниму похожие карты"
               aria-label="нравится"
+              aria-haspopup="menu"
+              aria-expanded={Boolean(likeOpen)}
               onClick={() => setLikeOpen((value) => !value)}
             >
               <IconHeart size={13} active={Boolean(likedArtist || likedMapper)} />
             </button>
             {likeOpen && (
-              <div className="map-hide-menu">
+              <div className="map-hide-menu" role="menu">
                 <button
                   className={likedArtist ? 'active' : ''}
                   onClick={() => {
@@ -275,12 +277,14 @@ function OnlineRow({
               className="map-hide"
               title="больше не предлагать"
               aria-label="больше не предлагать"
+              aria-haspopup="menu"
+              aria-expanded={Boolean(hideOpen)}
               onClick={onHideToggle}
             >
               <IconClose size={11} />
             </button>
             {hideOpen && (
-              <div className="map-hide-menu">
+              <div className="map-hide-menu" role="menu">
                 <button onClick={() => onHide('artist')}>
                   скрыть артиста <span>{map.artist}</span>
                 </button>
@@ -332,8 +336,39 @@ function OnlineCard({
 }) {
   const status = statusChip(map.status);
   const [likeOpen, setLikeOpen] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!likeOpen) return;
+    const close = (event: PointerEvent) => {
+      if (!cardRef.current?.contains(event.target as Node)) setLikeOpen(false);
+    };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [likeOpen]);
+
   return (
-    <div className="online-card">
+    <div
+      className="online-card"
+      ref={cardRef}
+      onPointerMove={(event) => {
+        const el = event.currentTarget;
+        const box = el.getBoundingClientRect();
+        const px = (event.clientX - box.left) / box.width;
+        const py = (event.clientY - box.top) / box.height;
+        el.style.setProperty('--ry', `${(px - 0.5) * 5}deg`);
+        el.style.setProperty('--rx', `${(0.5 - py) * 5}deg`);
+        el.style.setProperty('--mx', `${px * 100}%`);
+        el.style.setProperty('--my', `${py * 100}%`);
+      }}
+      onPointerLeave={(event) => {
+        const el = event.currentTarget;
+        el.style.setProperty('--ry', '0deg');
+        el.style.setProperty('--rx', '0deg');
+        el.style.setProperty('--mx', '50%');
+        el.style.setProperty('--my', '50%');
+      }}
+    >
       <div className="online-card-cover">
         {map.cover ? <img src={map.cover} alt="" loading="lazy" /> : <span>osu!</span>}
         <span className="online-card-star">
@@ -372,12 +407,14 @@ function OnlineCard({
               className={'map-hide map-like' + (likedArtist || likedMapper ? ' on' : '')}
               title="нравится — подниму похожие карты"
               aria-label="нравится"
+              aria-haspopup="menu"
+              aria-expanded={Boolean(likeOpen)}
               onClick={() => setLikeOpen((value) => !value)}
             >
               <IconHeart size={13} active={Boolean(likedArtist || likedMapper)} />
             </button>
             {likeOpen && (
-              <div className="map-hide-menu">
+              <div className="map-hide-menu" role="menu">
                 <button
                   className={likedArtist ? 'active' : ''}
                   onClick={() => {
@@ -415,12 +452,14 @@ function OnlineCard({
               className="map-hide"
               title="больше не предлагать"
               aria-label="больше не предлагать"
+              aria-haspopup="menu"
+              aria-expanded={Boolean(hideOpen)}
               onClick={onHideToggle}
             >
               <IconClose size={11} />
             </button>
             {hideOpen && (
-              <div className="map-hide-menu">
+              <div className="map-hide-menu" role="menu">
                 <button onClick={() => onHide('artist')}>
                   скрыть артиста <span>{map.artist}</span>
                 </button>
@@ -464,6 +503,25 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
   const [starMode, setStarMode] = useState<StarMode>('comfort');
   const [hideFor, setHideFor] = useState(0);
   const now = useNow(60_000);
+
+  // One menu at a time: a click outside the toggle/menu closes it, Escape does
+  // the same. Without this the X looked like it did nothing.
+  useEffect(() => {
+    if (!hideFor) return;
+    const onDown = (event: PointerEvent) => {
+      if ((event.target as HTMLElement).closest('.map-hide-wrap')) return;
+      setHideFor(0);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setHideFor(0);
+    };
+    document.addEventListener('pointerdown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [hideFor]);
   const maps = useMemo(() => scan?.maps ?? [], [scan]);
 
   // Filters are a player preference, not a per-session whim. Save through the

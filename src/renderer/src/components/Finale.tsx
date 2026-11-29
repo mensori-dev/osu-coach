@@ -178,7 +178,9 @@ export function Finale({ campaign, onClose }: Props) {
                 }
               >
                 <div className="finale-cover" style={{ backgroundImage: `url("${coverOf(stage.map.setId)}")` }}>
-                  <span className="finale-check">✓</span>
+                  <span className={'finale-check' + (stage.passed ? '' : ' pending')}>
+                    {stage.passed ? '✓' : stage.index}
+                  </span>
                 </div>
                 <span className="finale-card-name">{stage.map.title}</span>
               </motion.div>

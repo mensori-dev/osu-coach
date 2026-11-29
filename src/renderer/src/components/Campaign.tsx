@@ -491,6 +491,7 @@ export function Campaign({ boot, onOpenMaps, onShowFinale, onViewArchive }: Prop
                 </div>
                 <button
                   className={'run-why-toggle compact' + (openWhy === stage.index ? ' on' : '')}
+                  aria-expanded={openWhy === stage.index}
                   onClick={() => setOpenWhy((value) => (value === stage.index ? null : stage.index))}
                 >
                   {openWhy === stage.index ? 'скрыть' : 'почему'}
@@ -531,7 +532,11 @@ export function Campaign({ boot, onOpenMaps, onShowFinale, onViewArchive }: Prop
                     className="run-band-zone"
                     style={{
                       left: `${bandPos(campaign.comfortStar + stage.why.bandLo, campaign.comfortStar)}%`,
-                      width: `${bandPos(campaign.comfortStar + stage.why.bandHi, campaign.comfortStar) - bandPos(campaign.comfortStar + stage.why.bandLo, campaign.comfortStar)}%`,
+                      width: `${Math.max(
+                        1,
+                        bandPos(campaign.comfortStar + stage.why.bandHi, campaign.comfortStar) -
+                          bandPos(campaign.comfortStar + stage.why.bandLo, campaign.comfortStar),
+                      )}%`,
                     }}
                   />
                   <span
@@ -561,6 +566,7 @@ export function Campaign({ boot, onOpenMaps, onShowFinale, onViewArchive }: Prop
 
               <button
                 className={'run-why-toggle' + (openWhy === stage.index ? ' on' : '')}
+                aria-expanded={openWhy === stage.index}
                 onClick={() => setOpenWhy((value) => (value === stage.index ? null : stage.index))}
               >
                 {openWhy === stage.index ? 'скрыть объяснение' : 'почему эта карта'}

@@ -11,9 +11,9 @@
   --panel-strong: rgba(255, 255, 255, 0.07);
   --line: rgba(255, 255, 255, 0.085);
   --line-strong: rgba(255, 255, 255, 0.15);
-  --text: #f7f3fb;
-  --muted: #c2bbd2;
-  --dim: #9d95b2;
+  --text: #fbf8ff;
+  --muted: #d6cfe2;
+  --dim: #b6adc7;
   --pink: #ff5fa2;
   --pink-soft: #ff9cc7;
   --violet: #9b6bff;
@@ -175,6 +175,7 @@ button {
     radial-gradient(110% 80% at 0% 112%, color-mix(in srgb, var(--pink) 17%, transparent), transparent 60%), var(--bg);
   border-radius: 18px;
   overflow: hidden;
+  overflow: clip;
   box-shadow: inset 0 0 0 1px var(--line);
 }
 
@@ -393,6 +394,7 @@ button {
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+  overflow-x: clip;
   scrollbar-gutter: stable;
 }
 
@@ -544,7 +546,7 @@ button {
   display: block;
   transform: scale(1.02);
   filter: saturate(1.05);
-  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* One breath per press: the artwork swells while keys are down, no glow, no
@@ -750,6 +752,25 @@ button {
     stroke-dashoffset 0.18s linear,
     stroke 0.4s ease;
   filter: drop-shadow(0 0 10px rgba(255, 95, 162, 0.35));
+}
+
+/* A thin comet runs around the accuracy ring: the one living detail on the
+   screen, cheap enough to never touch the frame budget. */
+.ring .comet {
+  fill: none;
+  stroke: var(--pink-soft);
+  opacity: 0.85;
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: orbit 9s linear infinite;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--pink) 70%, transparent));
+}
+
+@keyframes orbit {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .ring-center {
@@ -3618,27 +3639,64 @@ button {
 }
 
 .online-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
   border-radius: var(--radius);
   background: var(--panel);
   border: 1px solid var(--line);
-  overflow: hidden;
+  /* Menus hang below the buttons: the card must not clip them, the cover does. */
+  overflow: visible;
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
   transition:
-    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
     border-color 0.2s ease;
 }
 
+/* The card follows the cursor just enough to feel physical, and a soft light
+   sits under the pointer. Values come from --rx/--ry/--mx/--my. */
+.online-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    260px 170px at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--pink) 15%, transparent),
+    transparent 70%
+  );
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.online-card:hover::after {
+  opacity: 1;
+}
+
+.online-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.online-card:hover,
+.online-card:focus-within,
+.online-card:has(.map-hide-menu) {
+  z-index: 30;
+}
+
 .online-card:hover {
-  transform: translateY(-2px);
   border-color: var(--line-strong);
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-3px);
 }
 
 .online-card-cover {
   position: relative;
   aspect-ratio: 16 / 9;
   overflow: hidden;
+  border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
   background: linear-gradient(135deg, #2a1030, #120b1f 60%, #0b0913);
   display: grid;
   place-items: center;
@@ -3652,6 +3710,11 @@ button {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.online-card:hover .online-card-cover img {
+  transform: scale(1.045);
 }
 
 .online-card-star,
@@ -5723,9 +5786,9 @@ button,
     background 0.28s var(--ease);
 }
 
-/* Gently lift the rows you can actually click. */
+/* Gently lift the rows you can actually click. The mosaic card has its own
+   3D hover rule and is deliberately not in this group. */
 .bd-row,
-.online-card,
 .warmup-row,
 .map-card {
   transition:
@@ -5736,7 +5799,6 @@ button,
 }
 
 .bd-row:hover,
-.online-card:hover,
 .warmup-row:hover {
   transform: translateY(-2px);
 }
@@ -6506,6 +6568,15 @@ button,
 
 .run-stage.compact .run-why {
   grid-column: 1 / -1;
+  margin-left: 0;
+}
+
+.run-stage.compact.locked {
+  opacity: 0.72;
+}
+
+.run-stage.compact.locked:has(.run-why) {
+  opacity: 1;
 }
 
 .run-why-toggle.compact {
@@ -6527,6 +6598,7 @@ button,
   position: absolute;
   top: 0;
   bottom: 0;
+  overflow: hidden;
   border-radius: 8px;
   background: linear-gradient(
     90deg,
@@ -6535,6 +6607,25 @@ button,
   );
   border-left: 1px solid color-mix(in srgb, var(--pink) 55%, transparent);
   border-right: 1px solid color-mix(in srgb, var(--violet) 55%, transparent);
+}
+
+.run-band-zone::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.22) 50%, transparent 80%);
+  transform: translateX(-120%);
+  animation: band-sheen 5s ease-in-out infinite;
+}
+
+@keyframes band-sheen {
+  0%,
+  55% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(120%);
+  }
 }
 
 .run-band-map {
@@ -7120,6 +7211,19 @@ button,
   gap: 2px;
 }
 
+/* The heart sits at the left edge of a mosaic card: its menu must grow right. */
+.map-hide-wrap:has(.map-like) .map-hide-menu {
+  right: auto;
+  left: 0;
+}
+
+/* On a mosaic card the menu opens upwards: the last row sits at the bottom of a
+   scroll container, and a downward popup would be unreachable. */
+.online-card .map-hide-menu {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
 .map-hide-menu button {
   text-align: left;
   padding: 7px 9px;
@@ -7309,6 +7413,13 @@ button,
   color: #0d0a12;
   background: var(--mint);
   box-shadow: 0 0 14px color-mix(in srgb, var(--mint) 55%, transparent);
+}
+
+.finale-check.pending {
+  color: var(--muted);
+  background: rgba(10, 8, 14, 0.78);
+  border: 1px solid var(--line-strong);
+  box-shadow: none;
 }
 
 .finale-card-name {
@@ -7738,25 +7849,73 @@ button,
 /* ---------- fatigue and the shadow rival ---------- */
 
 .bd-fatigue {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 24px;
+  z-index: 70;
+  width: min(820px, calc(100vw - 48px));
+  margin: 0 auto;
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 12px;
-  padding: 12px 16px;
-  border-color: color-mix(in srgb, var(--amber) 28%, var(--line));
+  gap: 14px;
+  padding: 18px 18px 18px 22px;
+  border-color: color-mix(in srgb, var(--amber) 34%, var(--line));
+  border-radius: var(--radius);
+  background: rgba(16, 12, 20, 0.95);
+  backdrop-filter: blur(18px) saturate(1.1);
+  box-shadow: 0 30px 80px -28px rgba(0, 0, 0, 0.95);
   color: var(--amber);
 }
 
+.bd-fatigue-text {
+  flex: 1;
+  min-width: 0;
+}
+
 .bd-fatigue b {
-  font-size: 13px;
+  font-size: 15.5px;
+  letter-spacing: -0.01em;
   color: var(--text);
 }
 
 .bd-fatigue p {
-  margin-top: 3px;
-  font-size: 12.6px;
+  margin-top: 5px;
+  font-size: 14.6px;
   line-height: 1.55;
   color: var(--muted);
+}
+
+.bd-fatigue-close {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  margin: -4px -4px 0 2px;
+  border-radius: 9px;
+  color: var(--muted);
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.bd-fatigue-close:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+}
+
+/* Do not fight the update plaque or the record toast for the bottom band. */
+body:has(.update-bar) .bd-fatigue {
+  bottom: 94px;
+}
+
+body:has(.record-toast) .bd-fatigue {
+  bottom: 98px;
+}
+
+body:has(.update-bar):has(.record-toast) .bd-fatigue {
+  bottom: 152px;
 }
 
 .bd-shadow {
@@ -7960,7 +8119,7 @@ button,
 
 /* Below the supported window width the three live columns stop fitting: stack
    them instead of letting the ring and the cards overlap. */
-@media (max-width: 960px) {
+@media (max-width: 1120px) {
   .live {
     display: flex;
     flex-direction: column;
@@ -8022,4 +8181,131 @@ button,
     grid-template-columns: 1fr;
     gap: 12px;
   }
+}
+
+/* ---------- readability pass (0.6.1) ---------- */
+
+/* Secondary copy was 12–13px on a dark background: readable on a screenshot,
+   tiring on a real monitor. One size up, stronger colour, calmer line height. */
+.note,
+.tiny,
+.hint,
+.set-desc,
+.field-hint,
+.facts-note,
+.music-note,
+.run-sub,
+.map-sub,
+.map-facts,
+.bd-sub,
+.bd-row-time,
+.run-why,
+.run-hint,
+.run-relief,
+.bd-metric > span,
+.bd-hero-body p,
+.online-state p,
+.api-guide-note,
+.api-guide > .note,
+.player-sub {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.map-chip,
+.chip,
+.run-goal,
+.bd-tags span,
+.filter-chip,
+.map-status,
+.online-chip,
+.run-why-toggle,
+.bd-open,
+.online-dl {
+  font-size: 13px;
+}
+
+.map-line b {
+  font-size: 15.4px;
+}
+
+.bd-row-main b {
+  font-size: 15.4px;
+}
+
+.bd-row-main span {
+  font-size: 13.8px;
+}
+
+.card-title {
+  font-size: 13px;
+  letter-spacing: 0.07em;
+}
+
+.section-title {
+  font-size: 12.8px;
+}
+
+.stat span {
+  font-size: 12.6px;
+}
+
+.stat b {
+  font-size: 22px;
+}
+
+.stat small {
+  font-size: 13.4px;
+}
+
+.fact-row-tag {
+  font-size: 12.4px;
+}
+
+.fact-row-big {
+  font-size: 18px;
+}
+
+.fact-row p {
+  font-size: 14.2px;
+}
+
+.fact-hero p {
+  font-size: 15.2px;
+}
+
+.run-title {
+  font-size: 16px;
+}
+
+.run-title b {
+  font-size: 19px;
+}
+
+.run-stage-facts {
+  font-size: 13.4px;
+}
+
+.bd-metric.acc b {
+  font-size: 35px;
+}
+
+.online-card-title {
+  font-size: 15.4px;
+}
+
+.set-desc {
+  color: var(--muted);
+}
+
+.btn {
+  font-size: 15.4px;
+}
+
+.tab {
+  font-size: 15.4px;
+}
+
+.status-pill {
+  font-size: 14.4px;
 }

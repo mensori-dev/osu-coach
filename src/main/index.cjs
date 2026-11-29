@@ -298,6 +298,7 @@ function rememberLivePlay(payload) {
   const beatmap = payload.beatmap;
   const entry = {
     id: beatmap.id,
+    setId: beatmap.setId ?? 0,
     title: beatmap.title || '',
     artist: beatmap.artist || '',
     diff: beatmap.version || '',
@@ -473,21 +474,31 @@ function setWindowFull(on) {
   if (!win || win.isDestroyed() || on === fullActive) return;
   if (on) {
     fullWasMaximized = win.isMaximized();
-    fullRestore = fullWasMaximized ? null : win.getBounds();
+    // getNormalBounds is the window's restore rectangle even while maximized.
+    // getBounds here would hand back the screen, and the later unmaximize
+    // would restore the app to a broken, half-off-screen size.
+    fullRestore = win.getNormalBounds();
     fullActive = true;
     win.setAlwaysOnTop(true, 'screen-saver');
+    // setBounds on a maximized Win32 window is a no-op: leave maximize first.
+    if (fullWasMaximized) win.unmaximize();
     const display = screen.getDisplayMatching(win.getBounds());
     win.setBounds(display.bounds);
   } else {
     fullActive = false;
     win.setAlwaysOnTop(false);
+    if (fullRestore) win.setBounds(fullRestore);
     if (fullWasMaximized) win.maximize();
-    else if (fullRestore) win.setBounds(fullRestore);
     fullRestore = null;
     fullWasMaximized = false;
   }
   sendFrame();
   sendState();
+  // A transparent window can keep a stale, half-shifted surface after a
+  // maximize/fullscreen round-trip. One scheduled repaint puts it back.
+  setTimeout(() => {
+    if (win && !win.isDestroyed()) win.webContents.invalidate();
+  }, 60);
 }
 
 function createWindow() {
@@ -1285,6 +1296,9 @@ ipcMain.on('win:max', () => {
   if (fullActive) setWindowFull(false);
   if (win.isMaximized()) win.unmaximize();
   else win.maximize();
+  setTimeout(() => {
+    if (win && !win.isDestroyed()) win.webContents.invalidate();
+  }, 60);
 });
 ipcMain.on('win:full', () => setWindowFull(!fullActive));
 ipcMain.on('win:close', () => win?.close());

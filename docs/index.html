@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>osu! Coach — тренер, который считает по твоим скорам</title>
+    <meta
+      name="description"
+      content="Неофициальный тренер для osu! stable: живой плей, разборы, прогресс и забег. Без ИИ, без телеметрии, по твоим локальным данным."
+    />
+    <link rel="icon" href="assets/icon.png" />
+    <style>
+      :root {
+        --bg: #07060b;
+        --panel: rgba(255, 255, 255, 0.045);
+        --line: rgba(255, 255, 255, 0.1);
+        --text: #f7f3fb;
+        --muted: #c2bbd2;
+        --dim: #9d95b2;
+        --pink: #ff5fa2;
+        --violet: #9b6bff;
+        --radius: 14px;
+        --font:
+          Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        background:
+          radial-gradient(90% 60% at 15% -10%, rgba(255, 95, 162, 0.18), transparent 60%),
+          radial-gradient(80% 50% at 90% 0%, rgba(155, 107, 255, 0.16), transparent 55%),
+          var(--bg);
+        color: var(--text);
+        font-family: var(--font);
+        line-height: 1.55;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a {
+        color: inherit;
+      }
+
+      .wrap {
+        width: min(1180px, calc(100% - 48px));
+        margin: 0 auto;
+      }
+
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 22px 0;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 700;
+        letter-spacing: -0.015em;
+      }
+
+      .brand img {
+        width: 26px;
+        height: 26px;
+        border-radius: 8px;
+      }
+
+      .brand em {
+        font-style: normal;
+        color: var(--muted);
+        font-weight: 600;
+      }
+
+      .head-links {
+        display: flex;
+        gap: 18px;
+        font-size: 14px;
+        color: var(--muted);
+      }
+
+      .head-links a {
+        text-decoration: none;
+      }
+
+      .head-links a:hover {
+        color: var(--text);
+      }
+
+      .hero {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+        gap: 48px;
+        align-items: center;
+        padding: 56px 0 64px;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 11px;
+        border: 1px solid var(--line);
+        border-radius: 99px;
+        font-size: 12.5px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      h1 {
+        margin-top: 20px;
+        font-size: clamp(34px, 4.6vw, 58px);
+        line-height: 1.02;
+        letter-spacing: -0.035em;
+        font-weight: 750;
+        max-width: 13ch;
+      }
+
+      h1 span {
+        background: linear-gradient(100deg, var(--pink), var(--violet));
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+
+      .lead {
+        margin-top: 18px;
+        max-width: 44ch;
+        color: var(--muted);
+        font-size: 17px;
+      }
+
+      .cta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 26px;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        padding: 12px 20px;
+        border-radius: 12px;
+        font-size: 15px;
+        font-weight: 650;
+        text-decoration: none;
+        transition:
+          transform 0.16s ease,
+          filter 0.16s ease;
+      }
+
+      .btn:hover {
+        transform: translateY(-2px);
+      }
+
+      .btn.primary {
+        background: linear-gradient(120deg, var(--pink), var(--violet));
+        color: #210a16;
+      }
+
+      .btn.ghost {
+        border: 1px solid var(--line);
+        color: var(--text);
+        background: rgba(255, 255, 255, 0.03);
+      }
+
+      .meta {
+        margin-top: 18px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 16px;
+        font-size: 13px;
+        color: var(--dim);
+      }
+
+      .shot {
+        position: relative;
+        border-radius: var(--radius);
+        border: 1px solid var(--line);
+        background: var(--panel);
+        overflow: hidden;
+      }
+
+      .shot img {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+
+      .shot figcaption {
+        padding: 9px 14px;
+        font-size: 12.5px;
+        color: var(--dim);
+        border-top: 1px solid var(--line);
+      }
+
+      .hero-shot {
+        box-shadow: 0 40px 120px -50px rgba(0, 0, 0, 0.9);
+      }
+
+      section {
+        padding: 26px 0;
+      }
+
+      h2 {
+        font-size: 22px;
+        letter-spacing: -0.02em;
+        font-weight: 700;
+      }
+
+      .section-note {
+        margin-top: 6px;
+        color: var(--dim);
+        font-size: 14px;
+        max-width: 62ch;
+      }
+
+      .gallery {
+        display: grid;
+        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+        gap: 16px;
+        margin-top: 22px;
+        align-items: center;
+      }
+
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        margin-top: 22px;
+        counter-reset: step;
+      }
+
+      .step {
+        padding: 18px 18px 20px;
+        border-radius: var(--radius);
+        border: 1px solid var(--line);
+        background: var(--panel);
+      }
+
+      .step::before {
+        counter-increment: step;
+        content: counter(step);
+        display: grid;
+        place-items: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, var(--pink), var(--violet));
+        color: #210a16;
+        font-size: 13px;
+        font-weight: 800;
+        margin-bottom: 12px;
+      }
+
+      .step b {
+        display: block;
+        font-size: 15.5px;
+      }
+
+      .step p {
+        margin-top: 6px;
+        font-size: 13.8px;
+        color: var(--muted);
+      }
+
+      .step a {
+        color: var(--pink);
+        text-decoration: none;
+      }
+
+      .step a:hover {
+        text-decoration: underline;
+      }
+
+      footer {
+        margin-top: 40px;
+        padding: 24px 0 34px;
+        border-top: 1px solid var(--line);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 24px;
+        justify-content: space-between;
+        color: var(--dim);
+        font-size: 13px;
+      }
+
+      @media (max-width: 900px) {
+        .hero {
+          grid-template-columns: 1fr;
+          gap: 28px;
+          padding: 28px 0 40px;
+        }
+
+        .gallery,
+        .steps {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .btn {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="brand">
+          <img src="assets/icon.png" alt="" />
+          <span>osu!<em>coach</em></span>
+        </div>
+        <nav class="head-links">
+          <a href="https://github.com/mensori-dev/osu-coach">исходники</a>
+          <a href="https://github.com/mensori-dev/osu-coach/releases/latest">релизы</a>
+        </nav>
+      </header>
+
+      <main>
+        <div class="hero">
+          <div>
+            <span class="eyebrow">osu! stable + tosu</span>
+            <h1>Смотри, где <span>сыпется</span>, пока играешь.</h1>
+            <p class="lead">
+              Живая точность, разбор последних игр, кривая навыка и забег на вечер. Всё считается по твоим локальным
+              скорам: без ИИ, без аккаунта и без телеметрии.
+            </p>
+            <div class="cta">
+              <a class="btn primary" href="https://github.com/mensori-dev/osu-coach/releases/latest">скачать для Windows</a>
+              <a class="btn ghost" href="https://github.com/mensori-dev/osu-coach#readme">как установить</a>
+            </div>
+            <div class="meta">
+              <span>osu! stable, не lazer</span>
+              <span>tosu на 24050</span>
+              <span>ключи API необязательны</span>
+            </div>
+          </div>
+
+          <figure class="shot hero-shot">
+            <img src="assets/demo.gif" alt="Живой режим: точность, комбо, pp и хит-ошибки" width="720" height="456" />
+            <figcaption>демо-режим: настоящий интерфейс, синтетическая игра</figcaption>
+          </figure>
+        </div>
+
+        <section>
+          <h2>Один заход — и видно, что было не так</h2>
+          <p class="section-note">
+            Финал забега считает среднюю точность, чистые карты и слабое место. Оверлей висит поверх osu! и держит цель
+            этапа перед глазами.
+          </p>
+          <div class="gallery">
+            <figure class="shot">
+              <img src="assets/finale.png" alt="Финал забега: семь карт, точность и попытки" width="1200" height="760" />
+              <figcaption>финал: карты забега и честные цифры</figcaption>
+            </figure>
+            <figure class="shot">
+              <img src="assets/overlay.png" alt="Оверлей поверх osu!: точность, комбо, pp и цель" width="400" height="184" />
+              <figcaption>оверлей: цель этапа в углу экрана</figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <section>
+          <h2>Три шага</h2>
+          <div class="steps">
+            <div class="step">
+              <b>Поставь tosu</b>
+              <p>
+                <a href="https://github.com/tosuapp/tosu/releases">tosu</a> читает состояние osu! и отдаёт его приложению.
+                Запускай после игры; если osu! от админа — tosu тоже.
+              </p>
+            </div>
+            <div class="step">
+              <b>Установи osu! Coach</b>
+              <p>Скачай установщик со страницы релизов. Права администратора не нужны, настройки останутся при обновлении.</p>
+            </div>
+            <div class="step">
+              <b>Открой и играй</b>
+              <p>Онбординг можно пропустить. Ключи osu! API нужны только для профиля и поиска новых карт.</p>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <span>Не связан с osu! и ppy. osu! — торговая марка ppy Pty Ltd.</span>
+        <span>Данные остаются на твоём компьютере. Никакой телеметрии.</span>
+      </footer>
+    </div>
+  </body>
+</html>

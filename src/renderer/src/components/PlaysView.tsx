@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import type { Bootstrap, FreshPlay, ScanBucket, ScanPlay, ScanResult } from '../types';
 import { accTone, fmtNum, fmtTime, plural } from '../utils';
-import { IconArrowRight, IconRefresh, IconSpark, IconStar, IconTarget } from './Icons';
+import { IconArrowRight, IconClose, IconRefresh, IconSpark, IconStar, IconTarget } from './Icons';
 import { PreviewButton } from './Preview';
 import { ReplayCard } from './ReplayCard';
 import { openInOsu } from '../openMap';
@@ -14,6 +15,10 @@ interface Props {
   focus?: { id: number; at: number } | null;
   onScan: () => void;
 }
+
+// Dismissed for the rest of the session: switching tabs remounts the screen,
+// but a closed hint should stay closed.
+let fatigueDismissed = false;
 
 const MOD_LABEL: Record<string, string> = {
   NM: 'NM',
@@ -158,6 +163,7 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
   const [picked, setPicked] = useState<{ id: number; at: number } | null>(null);
   const [mapNote, setMapNote] = useState('');
   const [opening, setOpening] = useState(false);
+  const [fatigueHidden, setFatigueHidden] = useState(fatigueDismissed);
   const detailRef = useRef<HTMLDivElement>(null);
 
   // A run that osu! has not written to scores.db yet. Once the db has it,
@@ -304,14 +310,37 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
         </div>
       </div>
 
-      {fatigue && (
-        <div className="card bd-fatigue">
-          <IconRefresh size={14} />
-          <div>
-            <b>привал, а не героизм</b>
-            <p>{fatigue.text}</p>
-          </div>
-        </div>
+      {createPortal(
+        <AnimatePresence>
+          {fatigue && !fatigueHidden && (
+            <motion.div
+              key={fatigue.text}
+              className="card bd-fatigue"
+              initial={{ opacity: 0, y: 48 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 28 }}
+              transition={{ type: 'spring', stiffness: 260, damping: 28 }}
+            >
+              <IconRefresh size={15} />
+              <div className="bd-fatigue-text">
+                <b>привал, а не героизм</b>
+                <p>{fatigue.text}</p>
+              </div>
+              <button
+                className="bd-fatigue-close"
+                aria-label="скрыть подсказку"
+                title="скрыть"
+                onClick={() => {
+                  fatigueDismissed = true;
+                  setFatigueHidden(true);
+                }}
+              >
+                <IconClose size={12} />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
       )}
 
       <div className="bd-grid">

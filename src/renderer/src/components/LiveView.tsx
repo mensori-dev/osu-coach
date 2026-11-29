@@ -196,7 +196,16 @@ function AccuracyRing({ acc, ur }: { acc: number; ur: number }) {
           r={radius}
           strokeWidth="11"
           stroke="url(#ring-gradient)"
-          strokeDasharray={`${dash} ${circumference - dash}`}
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference - dash}
+        />
+        <circle
+          className="comet"
+          cx="120"
+          cy="120"
+          r={radius}
+          strokeWidth="2.5"
+          strokeDasharray={`22 ${circumference - 22}`}
         />
       </svg>
       <div className="ring-center">
