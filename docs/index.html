@@ -195,6 +195,13 @@
         height: auto;
       }
 
+      .shot video {
+        display: block;
+        width: 100%;
+        height: auto;
+        background: #07060b;
+      }
+
       .shot figcaption {
         padding: 9px 14px;
         font-size: 12.5px;
@@ -347,8 +354,18 @@
           </div>
 
           <figure class="shot hero-shot">
-            <img src="assets/demo.gif" alt="Живой режим: точность, комбо, pp и хит-ошибки" width="720" height="456" />
-            <figcaption>демо-режим: настоящий интерфейс, синтетическая игра</figcaption>
+            <video
+              src="assets/demo.mp4"
+              poster="assets/demo-poster.jpg"
+              width="1440"
+              height="810"
+              autoplay
+              muted
+              loop
+              playsinline
+              aria-label="Живой режим: точность, комбо, pp и хит-ошибки"
+            ></video>
+            <figcaption>демо-режим: настоящий интерфейс, синтетическая игра · 43 секунды</figcaption>
           </figure>
         </div>
 
