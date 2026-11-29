@@ -303,6 +303,146 @@ function OnlineRow({
   );
 }
 
+function OnlineCard({
+  map,
+  downloading,
+  downloaded,
+  installed,
+  onDownload,
+  onOpen,
+  onHide,
+  hideOpen,
+  onHideToggle,
+  onLike,
+  likedArtist,
+  likedMapper,
+}: {
+  map: MapSuggestion;
+  downloading: boolean;
+  downloaded: boolean;
+  installed: boolean;
+  onDownload: () => void;
+  onOpen: () => void;
+  onHide?: (kind: 'artist' | 'mapper') => void;
+  hideOpen?: boolean;
+  onHideToggle?: () => void;
+  onLike?: (kind: 'artist' | 'mapper') => void;
+  likedArtist?: boolean;
+  likedMapper?: boolean;
+}) {
+  const status = statusChip(map.status);
+  const [likeOpen, setLikeOpen] = useState(false);
+  return (
+    <div className="online-card">
+      <div className="online-card-cover">
+        {map.cover ? <img src={map.cover} alt="" loading="lazy" /> : <span>osu!</span>}
+        <span className="online-card-star">
+          <IconStar size={11} /> {fmtNum(map.stars, 2)}
+        </span>
+        {status && <span className={'online-card-status ' + status.tone}>{status.text}</span>}
+      </div>
+
+      <div className="online-card-body">
+        <div className="online-card-title">{map.title}</div>
+        <div className="map-sub">
+          {map.artist} · {map.mapper}
+        </div>
+        <div className="map-sub dim-inline">
+          [{map.diff}] · {Math.round(map.bpm)} BPM · {fmtTime(map.drainTime * 1000)}
+        </div>
+        <div className="map-chips">
+          {downloaded ? (
+            <span className="map-chip online-chip">скачана</span>
+          ) : installed ? (
+            <span className="map-chip online-chip">уже в osu!</span>
+          ) : null}
+          {map.why?.slice(0, 2).map((reason) => (
+            <span className="map-chip" key={reason}>
+              {reason}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div className="online-card-actions">
+        <PreviewButton setId={map.setId} className="online-preview" size={12} />
+        {onLike && (
+          <div className="map-hide-wrap">
+            <button
+              className={'map-hide map-like' + (likedArtist || likedMapper ? ' on' : '')}
+              title="нравится — подниму похожие карты"
+              aria-label="нравится"
+              onClick={() => setLikeOpen((value) => !value)}
+            >
+              <IconHeart size={13} active={Boolean(likedArtist || likedMapper)} />
+            </button>
+            {likeOpen && (
+              <div className="map-hide-menu">
+                <button
+                  className={likedArtist ? 'active' : ''}
+                  onClick={() => {
+                    onLike('artist');
+                    setLikeOpen(false);
+                  }}
+                >
+                  {likedArtist ? 'убрать отметку' : 'нравится артист'} <span>{map.artist}</span>
+                </button>
+                <button
+                  className={likedMapper ? 'active' : ''}
+                  onClick={() => {
+                    onLike('mapper');
+                    setLikeOpen(false);
+                  }}
+                >
+                  {likedMapper ? 'убрать отметку' : 'нравится маппер'} <span>{map.mapper}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        {downloaded || installed ? (
+          <button className="btn ghost online-dl online-open" onClick={onOpen}>
+            <IconArrowRight size={14} /> в osu!
+          </button>
+        ) : (
+          <button className="btn ghost online-dl" onClick={onDownload} disabled={downloading}>
+            <IconDownload size={14} /> {downloading ? 'качаю…' : 'скачать'}
+          </button>
+        )}
+        {onHide && (
+          <div className="map-hide-wrap">
+            <button
+              className="map-hide"
+              title="больше не предлагать"
+              aria-label="больше не предлагать"
+              onClick={onHideToggle}
+            >
+              <IconClose size={11} />
+            </button>
+            {hideOpen && (
+              <div className="map-hide-menu">
+                <button onClick={() => onHide('artist')}>
+                  скрыть артиста <span>{map.artist}</span>
+                </button>
+                <button onClick={() => onHide('mapper')}>
+                  скрыть маппера <span>{map.mapper}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        <button
+          className="map-open"
+          title="Открыть страницу карты"
+          onClick={() => bridge.openExternal(`https://osu.ppy.sh/beatmapsets/${map.setId}`)}
+        >
+          <IconExternal size={14} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Props) {
   const scan = boot.scan;
   const [onlyNew, setOnlyNew] = useState(true);
@@ -949,7 +1089,7 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
             </p>
           </div>
         )}
-        <div className="card map-list online-list">
+        <div className="card map-list online-list mosaic">
           {onlineLoading && !online?.maps.length ? (
             <div className="online-skeleton">
               <i />
@@ -958,7 +1098,7 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
             </div>
           ) : online?.ok && online.maps.length ? (
             online.maps.map((map) => (
-              <OnlineRow
+              <OnlineCard
                 key={map.id}
                 map={map}
                 downloading={downloadId === map.setId}

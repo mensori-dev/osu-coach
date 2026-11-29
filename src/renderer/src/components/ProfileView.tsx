@@ -42,6 +42,12 @@ function dayLabel(day: string): string {
   return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
 }
 
+function hourLabel(hour: number): string {
+  if (hour === 0) return 'полночь';
+  if (hour === 12) return 'полдень';
+  return `${hour}:00`;
+}
+
 function shareOf(plays: number, total: number): number {
   return total > 0 ? Math.round((plays / total) * 100) : 0;
 }
@@ -104,7 +110,7 @@ function buildFacts(scan: ScanResult): { tag: string; big: string; text: string;
     facts.push({
       tag: 'заезжено',
       big: `${fmtInt(topRepeated.plays)}`,
-      text: `раз сыграна «${topRepeated.title}». Ещё один плей, и получишь абонемент.`,
+      text: `раз сыграна «${topRepeated.title}».`,
       tone: 'var(--amber)',
     });
   }
@@ -112,27 +118,21 @@ function buildFacts(scan: ScanResult): { tag: string; big: string; text: string;
   facts.push({
     tag: 'ночь',
     big: `${fmtInt(night)}`,
-    text: `плеев после 22:00 (${nightShare}%). ${nightShare >= 20 ? 'Сон — это тоже навык.' : 'Днём ты собраннее, чем кажется.'}`,
+    text: `плеев после 22:00 (${nightShare}%).`,
     tone: 'var(--violet)',
   });
 
   facts.push({
     tag: 'час пик',
-    big: `${peakHour}:00`,
-    text: `чаще всего садишься играть. ${
-      peakHour >= 22 || peakHour <= 4
-        ? 'Ночная сессия, классика.'
-        : peakHour <= 10
-          ? 'Утренний игрок, редкий вид.'
-          : 'Дневной график, уважаю.'
-    }`,
+    big: hourLabel(peakHour),
+    text: 'чаще всего садишься играть.',
     tone: 'var(--mint)',
   });
 
   if (bestHour && bestHour.acc - scan.medianAcc >= 0.5) {
     facts.push({
       tag: 'лучшее время',
-      big: `${bestHour.hour}:00`,
+      big: hourLabel(bestHour.hour),
       text: `медиана ${fmtNum(bestHour.acc, 1)}% по ${bestHour.n} заходам — на ${fmtNum(bestHour.acc - scan.medianAcc, 1)} п.п. выше обычной. Если можешь, садись в это время.`,
       tone: 'var(--mint)',
     });
@@ -145,11 +145,13 @@ function buildFacts(scan: ScanResult): { tag: string; big: string; text: string;
     tone: 'var(--pink)',
   });
 
-  if (best) {
+  if (best && best.title && best.title !== '—') {
     facts.push({
       tag: 'рекорд',
       big: `${fmtNum(best.acc, 1)}%`,
-      text: `«${best.title}» от ${best.artist}. Лучшая точность среди всех плеев. Руки помнят.`,
+      text: best.artist
+        ? `«${best.title}» от ${best.artist}. Лучшая точность среди всех плеев.`
+        : `«${best.title}». Лучшая точность среди всех плеев.`,
       tone: 'var(--mint)',
     });
   }
@@ -158,7 +160,7 @@ function buildFacts(scan: ScanResult): { tag: string; big: string; text: string;
     facts.push({
       tag: 'жемчужины',
       big: `${fmtInt(unplayed.length)}`,
-      text: `карт лежат в библиотеке и ни разу не открывались. Например, «${example?.title ?? 'одна из них'}». Там точно есть что-то твоё.`,
+      text: `карт лежат в библиотеке и ни разу не открывались. Например, «${example?.title ?? 'одна из них'}».`,
       tone: 'var(--amber)',
     });
   }
@@ -167,7 +169,7 @@ function buildFacts(scan: ScanResult): { tag: string; big: string; text: string;
     facts.push({
       tag: 'марафон',
       big: `${fmtInt(scan.busiestDay.plays)}`,
-      text: `плеев за день ${dayLabel(scan.busiestDay.day)}. Личный рекорд по усидчивости.`,
+      text: `плеев за день ${dayLabel(scan.busiestDay.day)}. Личный рекорд по числу плеев.`,
       tone: 'var(--blue)',
     });
   }
@@ -352,15 +354,24 @@ export function ProfileView({ boot, onScan }: Props) {
               <div className="card-title">интересные факты</div>
               <span className="facts-note">всё считается по твоим скорам</span>
             </div>
-            <div className="fact-cards">
-              {facts.map((fact) => (
-                <div className="fact-card" key={fact.tag + fact.big} style={{ borderColor: `${fact.tone}33` }}>
-                  <span className="fact-tag" style={{ color: fact.tone }}>
+            {facts[0] && (
+              <div className="fact-hero">
+                <span className="fact-tag" style={{ color: facts[0].tone }}>
+                  {facts[0].tag}
+                </span>
+                <b className="fact-hero-big" style={{ color: facts[0].tone }}>
+                  {facts[0].big}
+                </b>
+                <p>{facts[0].text}</p>
+              </div>
+            )}
+            <div className="fact-list">
+              {facts.slice(1).map((fact) => (
+                <div className="fact-row" key={fact.tag + fact.big}>
+                  <span className="fact-row-tag" style={{ color: fact.tone }}>
                     {fact.tag}
                   </span>
-                  <b className="fact-big" style={{ color: fact.tone }}>
-                    {fact.big}
-                  </b>
+                  <b className="fact-row-big">{fact.big}</b>
                   <p>{fact.text}</p>
                 </div>
               ))}

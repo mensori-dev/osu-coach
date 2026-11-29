@@ -45,6 +45,13 @@ function needLine(stage: CampaignStage): string {
   return `До зачёта: ${parts.join(' и ')}.`;
 }
 
+/** Where a star rating sits on the hero difficulty band, relative to comfort. */
+function bandPos(star: number, comfort: number): number {
+  const lo = comfort - 0.5;
+  const hi = comfort + 3.2;
+  return Math.max(0, Math.min(100, ((star - lo) / (hi - lo)) * 100));
+}
+
 /** The arithmetic behind one stage, in plain words and with the real numbers. */
 function WhyBlock({ stage, campaign }: { stage: CampaignStage; campaign: CampaignState }) {
   const why = stage.why;
@@ -457,8 +464,42 @@ export function Campaign({ boot, onOpenMaps, onShowFinale, onViewArchive }: Prop
           const state = stage.passed ? 'done' : stage === current ? 'current' : 'locked';
           const isNew = stage.source === 'new';
           const has = installedSets.has(stage.map.setId);
+          if (state !== 'current') {
+            return (
+              <div className={'run-stage card compact ' + state} key={stage.index}>
+                <span className="run-stage-num">{stage.passed ? '✓' : stage.index}</span>
+                <div className="run-compact-main">
+                  <div className="map-line">
+                    <b>{stage.map.title}</b>
+                    <span className="map-diff-inline">[{stage.map.diff}]</span>
+                  </div>
+                  <div className="map-sub">
+                    {stage.map.artist}
+                    {stage.map.mapper ? ` · ${stage.map.mapper}` : ''}
+                  </div>
+                </div>
+                <div className="run-compact-facts">
+                  <span className="map-star">
+                    <IconStar size={11} /> {fmtNum(stage.map.stars, 2)}
+                  </span>
+                  {stage.passed && stage.best ? (
+                    <span className="run-compact-best">лучшая {fmtNum(stage.best.acc, 1)}%</span>
+                  ) : (
+                    <span className="run-goal">≥ {fmtNum(stage.targetAcc, 1)}%</span>
+                  )}
+                </div>
+                <button
+                  className={'run-why-toggle compact' + (openWhy === stage.index ? ' on' : '')}
+                  onClick={() => setOpenWhy((value) => (value === stage.index ? null : stage.index))}
+                >
+                  {openWhy === stage.index ? 'скрыть' : 'почему'}
+                </button>
+                {openWhy === stage.index && <WhyBlock stage={stage} campaign={campaign} />}
+              </div>
+            );
+          }
           return (
-            <div className={'run-stage card ' + state} key={stage.index}>
+            <div className={'run-stage card hero ' + state} key={stage.index}>
               <div className="run-stage-head">
                 <span className="run-stage-num">{stage.passed ? '✓' : stage.index}</span>
                 <div className="run-stage-map">
@@ -479,6 +520,26 @@ export function Campaign({ boot, onOpenMaps, onShowFinale, onViewArchive }: Prop
                   <span>{fmtTime(stage.map.drainTime * 1000)}</span>
                 </div>
               </div>
+
+              {stage.why && (
+                <div
+                  className="run-band"
+                  title={`полоса ${fmtNum(campaign.comfortStar + stage.why.bandLo, 1)}–${fmtNum(campaign.comfortStar + stage.why.bandHi, 1)}★, карта ${fmtNum(stage.map.stars, 1)}★`}
+                >
+                  <span
+                    className="run-band-zone"
+                    style={{
+                      left: `${bandPos(campaign.comfortStar + stage.why.bandLo, campaign.comfortStar)}%`,
+                      width: `${bandPos(campaign.comfortStar + stage.why.bandHi, campaign.comfortStar) - bandPos(campaign.comfortStar + stage.why.bandLo, campaign.comfortStar)}%`,
+                    }}
+                  />
+                  <span
+                    className="run-band-map"
+                    style={{ left: `${bandPos(stage.map.stars, campaign.comfortStar)}%` }}
+                    aria-hidden
+                  />
+                </div>
+              )}
 
               <div className="run-criteria">
                 <span className="run-goal">
@@ -565,17 +626,6 @@ export function Campaign({ boot, onOpenMaps, onShowFinale, onViewArchive }: Prop
                     )}
                   </div>
                 </>
-              )}
-
-              {state === 'done' && stage.best && (
-                <div className="run-attempts">
-                  <span className="run-attempt ok">лучшая {attemptLine(stage.best.acc, stage.best.miss)}</span>
-                  {stage.attempts.length > 1 && (
-                    <span className="run-attempt dim">
-                      {stage.attempts.length} {plural(stage.attempts.length, 'попытка', 'попытки', 'попыток')}
-                    </span>
-                  )}
-                </div>
               )}
             </div>
           );

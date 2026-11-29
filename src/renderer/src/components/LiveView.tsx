@@ -38,6 +38,7 @@ function PlayScreen({ live, accent }: { live: LivePayload; accent: boolean }) {
   const play = live.play!;
   const coverAccent = useCoverAccent(live.cover);
   const theme = accent ? coverAccent : null;
+  const held = Boolean(live.keys && (live.keys.k1 || live.keys.k2 || live.keys.m1 || live.keys.m2));
 
   return (
     <motion.div
@@ -49,7 +50,7 @@ function PlayScreen({ live, accent }: { live: LivePayload; accent: boolean }) {
       style={theme ? ({ '--pink': theme.a, '--violet': theme.b } as CSSProperties) : undefined}
     >
       <div className="col-left">
-        <MapCard map={map} cover={live.cover} />
+        <MapCard map={map} cover={live.cover} held={held} />
         {live.player && <PlayerMini player={live.player} />}
       </div>
 
@@ -94,13 +95,13 @@ function biasText(errors: number[]): string {
   return mean < 0 ? 'жмёшь раньше' : 'жмёшь позже';
 }
 
-function MapCard({ map, cover }: { map: BeatmapInfo; cover: string | null }) {
+function MapCard({ map, cover, held = false }: { map: BeatmapInfo; cover: string | null; held?: boolean }) {
   const [failed, setFailed] = useState(false);
   const src = cover ? `${cover}${cover.includes('?') ? '&' : '?'}v=${map.id}` : null;
 
   return (
     <div className="card map-card card-glow">
-      <div className="map-cover">
+      <div className={'map-cover' + (held ? ' held' : '')}>
         {src && !failed ? <img src={src} alt="" onError={() => setFailed(true)} /> : <div className="fallback" />}
         <div className="scrim" />
         <div className="stars-badge">
@@ -182,9 +183,9 @@ function AccuracyRing({ acc, ur }: { acc: number; ur: number }) {
       <svg className="ring" viewBox="0 0 240 240">
         <defs>
           <linearGradient id="ring-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#9b6bff" />
-            <stop offset="55%" stopColor="#ff5fa2" />
-            <stop offset="100%" stopColor="#ffc0dc" />
+            <stop offset="0%" stopColor="var(--violet)" />
+            <stop offset="55%" stopColor="var(--pink)" />
+            <stop offset="100%" stopColor="var(--pink-soft)" />
           </linearGradient>
         </defs>
         <circle className="track" cx="120" cy="120" r={radius} strokeWidth="11" />

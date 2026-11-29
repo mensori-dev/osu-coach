@@ -131,6 +131,7 @@ export function SettingsView({ boot, onPatch, onScan, onRefresh, accent }: Props
 
   return (
     <div className="settings fade-in">
+      <div className="set-group">связь</div>
       <div className="card set-card">
         <div className="set-title">
           Живые данные
@@ -187,6 +188,7 @@ export function SettingsView({ boot, onPatch, onScan, onRefresh, accent }: Props
         </div>
       </div>
 
+      <div className="set-group">аккаунт</div>
       <div className="card set-card">
         <div className="set-title">
           Аккаунт osu!
@@ -299,6 +301,7 @@ export function SettingsView({ boot, onPatch, onScan, onRefresh, accent }: Props
         </div>
       </div>
 
+      <div className="set-group">данные</div>
       <div className="card set-card">
         <div className="set-title">
           Локальные данные
@@ -383,6 +386,7 @@ export function SettingsView({ boot, onPatch, onScan, onRefresh, accent }: Props
         {scan?.error && <p className="note">Ошибка: {scan.error}</p>}
       </div>
 
+      <div className="set-group">вид</div>
       <div className="card set-card">
         <div className="set-title">
           Оформление
@@ -529,6 +533,7 @@ export function SettingsView({ boot, onPatch, onScan, onRefresh, accent }: Props
         )}
       </div>
 
+      <div className="set-group">программа</div>
       <div className="card set-card">
         <div className="set-title">обновления</div>
         <UpdateRow />

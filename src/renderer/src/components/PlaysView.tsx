@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import type { Bootstrap, FreshPlay, ScanBucket, ScanPlay, ScanResult } from '../types';
 import { accTone, fmtNum, fmtTime, plural } from '../utils';
 import { IconArrowRight, IconRefresh, IconSpark, IconStar, IconTarget } from './Icons';
@@ -395,13 +396,19 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
                 <p>{verdict.text}</p>
               </div>
               {expected != null && (
-                <div className="bd-hero-delta">
+                <motion.div
+                  key={`delta-${selected.at}`}
+                  className="bd-hero-delta"
+                  initial={{ opacity: 0, x: 16 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+                >
                   <b className={selected.acc >= expected ? 'up' : 'down'}>
                     {selected.acc >= expected ? '+' : ''}
                     {fmtNum(selected.acc - expected, 1)}
                   </b>
                   <span>п.п. к обычному</span>
-                </div>
+                </motion.div>
               )}
             </div>
 
