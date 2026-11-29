@@ -774,7 +774,8 @@ export function createMockBridge(): Bridge {
       max: () => {},
       full: () => {},
       close: () => {},
-      onFull: () => () => {},
+      state: async () => ({ maximized: false, fullscreen: false }),
+      onState: () => () => {},
       onFrame: () => () => {},
     },
   };

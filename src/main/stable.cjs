@@ -618,6 +618,7 @@ function scanStable(osuDir) {
     .slice(0, 12)
     .map((p) => ({
       id: p.map?.id ?? 0,
+      setId: p.map?.setId ?? 0,
       title: p.map?.title ?? 'unknown',
       artist: p.map?.artist ?? '',
       diff: p.map?.diff ?? '',

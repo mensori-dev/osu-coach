@@ -78,6 +78,12 @@ let tosuStatus = { connected: false, port: settings.tosuPort };
 let lastPayload = idlePayload(false, settings.tosuPort);
 let win = null;
 let overlay = null;
+// The window is transparent, and Windows refuses native fullscreen for
+// transparent windows (verified with Electron: same call works opaque, no-op
+// transparent). Keep our own state and cover the screen ourselves instead.
+let fullActive = false;
+let fullRestore = null;
+let fullWasMaximized = false;
 let demo = new Demo();
 let demoLast = 0;
 
@@ -446,6 +452,44 @@ function destroyOverlay() {
   overlay = null;
 }
 
+function windowState() {
+  return { maximized: Boolean(win?.isMaximized()), fullscreen: fullActive };
+}
+
+function sendFrame() {
+  if (!win || win.isDestroyed()) return;
+  win.webContents.send('win:frame', windowState());
+}
+
+// The title bar draws its fullscreen icon from this, never from local state:
+// one source of truth in main removes the «button stopped working» case when two
+// sources disagree.
+function sendState() {
+  if (!win || win.isDestroyed()) return;
+  win.webContents.send('win:state', windowState());
+}
+
+function setWindowFull(on) {
+  if (!win || win.isDestroyed() || on === fullActive) return;
+  if (on) {
+    fullWasMaximized = win.isMaximized();
+    fullRestore = fullWasMaximized ? null : win.getBounds();
+    fullActive = true;
+    win.setAlwaysOnTop(true, 'screen-saver');
+    const display = screen.getDisplayMatching(win.getBounds());
+    win.setBounds(display.bounds);
+  } else {
+    fullActive = false;
+    win.setAlwaysOnTop(false);
+    if (fullWasMaximized) win.maximize();
+    else if (fullRestore) win.setBounds(fullRestore);
+    fullRestore = null;
+    fullWasMaximized = false;
+  }
+  sendFrame();
+  sendState();
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1360,
@@ -470,27 +514,27 @@ function createWindow() {
 
   win.once('ready-to-show', () => {
     win.show();
-    setTimeout(sendFrame, 80);
+    setTimeout(() => {
+      sendFrame();
+      sendState();
+    }, 80);
   });
   loadRenderer(win);
 
-  const sendFrame = () => {
-    if (!win || win.isDestroyed()) return;
-    win.webContents.send('win:frame', { maximized: win.isMaximized(), fullscreen: win.isFullScreen() });
-  };
-  win.on('maximize', sendFrame);
-  win.on('unmaximize', sendFrame);
-  win.on('enter-full-screen', () => {
-    win?.webContents.send('win:fullstate', true);
+  win.on('maximize', () => {
     sendFrame();
+    sendState();
   });
-  win.on('leave-full-screen', () => {
-    win?.webContents.send('win:fullstate', false);
+  win.on('unmaximize', () => {
     sendFrame();
+    sendState();
   });
 
   win.on('closed', () => {
     win = null;
+    fullActive = false;
+    fullRestore = null;
+    fullWasMaximized = false;
     destroyOverlay();
   });
 }
@@ -677,8 +721,26 @@ ipcMain.handle('collections:export', async (event, payload) => {
     return { ok: false, error: 'Закрой osu! полностью: при выходе он перезапишет коллекции.' };
   }
   const name = String(payload?.name || 'osu! coach — забег').slice(0, 80);
-  const md5s = Array.isArray(payload?.md5s) ? payload.md5s : [];
-  return upsertCollection(path.join(activeOsuDir(), 'collection.db'), name, md5s);
+  // Runs built before 0.5.0 (or with the final map still downloading) carry no
+  // md5 on the stage. Take it from a fresh scan by beatmap id instead of asking
+  // the stage, and tell the user which maps really could not be included.
+  const fresh = rescan()?.ok ? scan : null;
+  const byId = new Map((fresh?.maps ?? []).map((map) => [map.id, map.md5]));
+  const md5s = [];
+  const skipped = [];
+  const seen = new Set();
+  for (const item of Array.isArray(payload?.items) ? payload.items : []) {
+    const id = Number(item?.id) || 0;
+    const hash = byId.get(id) || String(item?.md5 || '');
+    if (/^[0-9a-f]{32}$/i.test(hash) && !seen.has(hash.toLowerCase())) {
+      seen.add(hash.toLowerCase());
+      md5s.push(hash);
+    } else {
+      skipped.push({ id, title: String(item?.title || '') });
+    }
+  }
+  const result = upsertCollection(path.join(activeOsuDir(), 'collection.db'), name, md5s);
+  return { ...result, name, skipped };
 });
 
 ipcMain.handle('scan', () => rescan());
@@ -934,8 +996,14 @@ ipcMain.handle('settings:set', (event, patch) => {
 ipcMain.handle('cover:data', async (event, url) => {
   const allowed = /^http:\/\/127\.0\.0\.1:\d+\//.test(url) || url.startsWith('https://assets.ppy.sh/');
   if (typeof url !== 'string' || !allowed) return null;
-  const cached = coverCache.get(url);
-  if (cached && Date.now() - cached.at < 10 * 60 * 1000) return cached.data;
+  // tosu serves every map's background from the same localhost URL, so caching
+  // by URL freezes the theme on the first cover. CDN covers are keyed by set id
+  // and safe to keep for ten minutes.
+  const local = url.startsWith('http://127.0.0.1:');
+  if (!local) {
+    const cached = coverCache.get(url);
+    if (cached && Date.now() - cached.at < 10 * 60 * 1000) return cached.data;
+  }
   try {
     const res = await fetch(url);
     if (!res.ok) return null;
@@ -943,7 +1011,7 @@ ipcMain.handle('cover:data', async (event, url) => {
     if (!buf.length || buf.length > 8_000_000) return null;
     const type = res.headers.get('content-type') || 'image/jpeg';
     const data = `data:${type};base64,${buf.toString('base64')}`;
-    coverCache.set(url, { at: Date.now(), data });
+    if (!local) coverCache.set(url, { at: Date.now(), data });
     return data;
   } catch {
     return null;
@@ -1211,15 +1279,14 @@ ipcMain.handle('tosu:pick', async () => {
 });
 
 ipcMain.on('win:min', () => win?.minimize());
+ipcMain.handle('win:state', () => windowState());
 ipcMain.on('win:max', () => {
   if (!win) return;
+  if (fullActive) setWindowFull(false);
   if (win.isMaximized()) win.unmaximize();
   else win.maximize();
 });
-ipcMain.on('win:full', () => {
-  if (!win) return;
-  win.setFullScreen(!win.isFullScreen());
-});
+ipcMain.on('win:full', () => setWindowFull(!fullActive));
 ipcMain.on('win:close', () => win?.close());
 
 if (!app.requestSingleInstanceLock()) {

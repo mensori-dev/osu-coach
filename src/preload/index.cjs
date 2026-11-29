@@ -59,10 +59,11 @@ contextBridge.exposeInMainWorld('api', {
     max: () => ipcRenderer.send('win:max'),
     full: () => ipcRenderer.send('win:full'),
     close: () => ipcRenderer.send('win:close'),
-    onFull: (callback) => {
-      const handler = (_event, on) => callback(on);
-      ipcRenderer.on('win:fullstate', handler);
-      return () => ipcRenderer.removeListener('win:fullstate', handler);
+    state: () => ipcRenderer.invoke('win:state'),
+    onState: (callback) => {
+      const handler = (_event, state) => callback(state);
+      ipcRenderer.on('win:state', handler);
+      return () => ipcRenderer.removeListener('win:state', handler);
     },
     onFrame: (callback) => {
       const handler = (_event, state) => callback(state);

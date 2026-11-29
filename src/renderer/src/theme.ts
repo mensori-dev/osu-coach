@@ -54,6 +54,7 @@ export function themeCover(
   if (freshCover) return freshCover;
   const recent = boot?.scan?.recent?.[0];
   if (!recent) return null;
+  if (recent.setId) return coverOf(recent.setId);
   const entry = boot?.scan?.maps?.find((map) => map.id === recent.id);
   return coverOf(entry?.setId);
 }

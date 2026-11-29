@@ -10,6 +10,7 @@ interface Props {
   onPatch: (patch: Partial<Settings>) => Promise<void>;
   onScan: () => void;
   onRefresh: () => void;
+  accent?: { source: string; a?: string; b?: string };
 }
 
 const GOAL_LABEL: Record<Settings['goal'], string> = {
@@ -116,7 +117,7 @@ function UpdateRow() {
   );
 }
 
-export function SettingsView({ boot, onPatch, onScan, onRefresh }: Props) {
+export function SettingsView({ boot, onPatch, onScan, onRefresh, accent }: Props) {
   const [user, setUser] = useState(boot.settings.user);
   const [port, setPort] = useState(String(boot.settings.tosuPort));
   const [osuDir, setOsuDir] = useState(boot.settings.osuDir);
@@ -411,6 +412,25 @@ export function SettingsView({ boot, onPatch, onScan, onRefresh }: Props) {
             );
           })}
         </div>
+        {accent && (
+          <p className="note set-accent-note">
+            {accent.source}
+            {accent.a && (
+              <>
+                {' · '}
+                <i className="set-accent-dot" style={{ background: accent.a }} />
+                {accent.a}
+              </>
+            )}
+            {accent.b && (
+              <>
+                {' · '}
+                <i className="set-accent-dot" style={{ background: accent.b }} />
+                {accent.b}
+              </>
+            )}
+          </p>
+        )}
       </div>
 
       <div className="card set-card">

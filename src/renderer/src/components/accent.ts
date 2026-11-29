@@ -196,5 +196,7 @@ export function useCoverAccent(cover: string | null): Accent | null {
     };
   }, [cover]);
 
-  return picked && picked.cover === cover ? picked.accent : null;
+  // Keep the last palette while a new cover loads: swapping to the default pink
+  // for half a second between two maps looked like a bug, not a transition.
+  return picked?.accent ?? null;
 }

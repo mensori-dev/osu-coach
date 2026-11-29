@@ -77,6 +77,7 @@ export interface ScanBucket {
 
 export interface ScanPlay {
   id: number;
+  setId?: number;
   title: string;
   artist: string;
   diff: string;
@@ -100,6 +101,7 @@ export interface FreshPlay extends ScanPlay {
 export interface MapEntry {
   id: number;
   setId: number;
+  md5?: string;
   artist: string;
   title: string;
   diff: string;
@@ -622,11 +624,12 @@ export interface Bridge {
     image?: string;
     text?: string;
   }) => Promise<{ ok: boolean; error?: string }>;
-  exportCollection: (payload: { name: string; md5s: string[] }) => Promise<{
+  exportCollection: (payload: { name: string; items: { id: number; title: string; md5?: string }[] }) => Promise<{
     ok: boolean;
     error?: string;
     maps?: number;
     count?: number;
+    skipped?: { id: number; title: string }[];
   }>;
   exportProfile: () => Promise<{ ok: boolean; cancelled?: boolean; error?: string; path?: string }>;
   importProfile: () => Promise<{ ok: boolean; cancelled?: boolean; error?: string }>;
@@ -645,7 +648,8 @@ export interface Bridge {
     max: () => void;
     full: () => void;
     close: () => void;
-    onFull: (cb: (on: boolean) => void) => () => void;
+    state: () => Promise<{ maximized: boolean; fullscreen: boolean }>;
+    onState: (cb: (state: { maximized: boolean; fullscreen: boolean }) => void) => () => void;
     onFrame: (cb: (state: { maximized: boolean; fullscreen: boolean }) => void) => () => void;
   };
 }

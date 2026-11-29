@@ -27,9 +27,24 @@ interface Props {
 
 export function TitleBar({ tab, onTab, live, demo, onDemo, onHelp }: Props) {
   const connected = Boolean(live?.tosu.connected);
-  const [full, setFull] = useState(false);
+  const [winState, setWinState] = useState({ maximized: false, fullscreen: false });
 
-  useEffect(() => window.api?.win.onFull?.(setFull), []);
+  useEffect(() => {
+    let alive = true;
+    void window.api?.win.state().then((state) => {
+      if (alive && state) setWinState(state);
+    });
+    const offState = window.api?.win.onState(setWinState);
+    const offFrame = window.api?.win.onFrame(setWinState);
+    return () => {
+      alive = false;
+      offState?.();
+      offFrame?.();
+    };
+  }, []);
+
+  const full = winState.fullscreen;
+  const maxed = winState.maximized;
 
   const status = demo
     ? { tone: 'demo', text: 'демо-режим' }
@@ -38,12 +53,7 @@ export function TitleBar({ tab, onTab, live, demo, onDemo, onHelp }: Props) {
       : { tone: 'off', text: 'tosu выключен' };
 
   return (
-    <header
-      className="titlebar"
-      onDoubleClick={(event) => {
-        if (event.target === event.currentTarget) window.api?.win.full();
-      }}
-    >
+    <header className="titlebar">
       <div className="brand">
         <span className="brand-mark">
           <BrandMark size={24} />
@@ -95,7 +105,11 @@ export function TitleBar({ tab, onTab, live, demo, onDemo, onHelp }: Props) {
         >
           {full ? <IconCompress /> : <IconExpand />}
         </button>
-        <button className="win-btn" onClick={() => window.api?.win.max()} aria-label="Развернуть">
+        <button
+          className="win-btn"
+          onClick={() => window.api?.win.max()}
+          aria-label={maxed ? 'Вернуть окно' : 'Развернуть'}
+        >
           <IconSquare />
         </button>
         <button className="win-btn close" onClick={() => window.api?.win.close()} aria-label="Закрыть">

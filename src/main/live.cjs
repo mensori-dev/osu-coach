@@ -128,7 +128,10 @@ function normalizeTosu(raw, hitErrors, keys, port) {
           m2: keys.m2?.isPressed,
         }
       : null,
-    cover: map?.id ? `http://127.0.0.1:${port}/files/beatmap/background` : null,
+    // tosu serves every map's background from one URL. Key it by beatmap id:
+    // the path stays the same for tosu, but a new map gets a new URL, so the
+    // renderer refetches and the accent actually follows the map.
+    cover: map?.id ? `http://127.0.0.1:${port}/files/beatmap/background?map=${map.id}` : null,
     tosu: { connected: true, port },
   };
 }

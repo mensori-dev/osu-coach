@@ -291,20 +291,30 @@ export function Campaign({ boot, onOpenMaps, onShowFinale, onViewArchive }: Prop
   }
 
   async function toCollection() {
-    const md5s = stages.map((stage) => stage.map.md5).filter((item): item is string => Boolean(item));
-    if (!md5s.length || !campaign) {
-      setNote('В забеге нет карт с локальным хэшем — пересканируй базу osu!.');
-      return;
-    }
+    if (!campaign) return;
     const name = `osu! coach — забег ${new Date(campaign.createdAt).toLocaleDateString('ru-RU')}`;
+    const items = stages.map((stage) => ({
+      id: stage.map.id,
+      title: stage.map.title,
+      md5: stage.map.md5,
+    }));
     setNote('');
     try {
-      const result = await bridge.exportCollection({ name, md5s });
-      setNote(
-        result.ok
-          ? `Коллекция «${name}» создана: ${result.maps} ${plural(result.maps ?? 0, 'карта', 'карты', 'карт')}. Открой её в osu!.`
-          : `Не вышло: ${result.error || 'ошибка'}.`,
-      );
+      const result = await bridge.exportCollection({ name, items });
+      if (result.ok) {
+        const skipped = result.skipped ?? [];
+        const parts = [`Коллекция создана: ${result.maps ?? 0} ${plural(result.maps ?? 0, 'карта', 'карты', 'карт')}.`];
+        if (skipped.length) {
+          parts.push(
+            `${skipped.map((item) => `«${item.title}»`).join(', ')} ${plural(skipped.length, 'не вошла', 'не вошли', 'не вошли')} — ${plural(skipped.length, 'карта', 'карты', 'карты')} ещё ${plural(skipped.length, 'не скачана', 'не скачаны', 'не скачаны')}. Скачай, пересканируй и нажми снова.`,
+          );
+        }
+        setNote(parts.join(' '));
+      } else if (result.error === 'no-md5') {
+        setNote('Карт забега пока нет в базе osu!. Скачай их, пересканируй и нажми снова.');
+      } else {
+        setNote(`Не вышло: ${result.error || 'ошибка'}.`);
+      }
     } catch (err) {
       setNote(`Не вышло: ${err instanceof Error ? err.message : String(err)}.`);
     }
@@ -381,17 +391,22 @@ export function Campaign({ boot, onOpenMaps, onShowFinale, onViewArchive }: Prop
     <div className="run">
       <div className="run-head card">
         <div className="run-head-main">
-          <div className="run-title">
-            забег · <b>{done}</b> из {total}
+          <div>
+            <div className="run-title">
+              забег · <b>{done}</b> из {total}
+            </div>
+            <div className="run-sub">
+              комфорт {fmtNum(campaign.comfortStar, 1)}★ · база точности {fmtNum(campaign.baseAcc, 1)}% · ≈{minutes}{' '}
+              {plural(minutes, 'минута', 'минуты', 'минут')}
+              {(campaign.modFactor ?? 1) > 1
+                ? ` · звёзды с учётом ${campaign.modLabel ?? 'модов'} ×${fmtNum(campaign.modFactor ?? 1, 2)}`
+                : ''}
+              {streak > 1 ? ` · ${streak} ${plural(streak, 'день', 'дня', 'дней')} подряд` : ''}
+            </div>
           </div>
-          <div className="run-sub">
-            комфорт {fmtNum(campaign.comfortStar, 1)}★ · база точности {fmtNum(campaign.baseAcc, 1)}% · ≈{minutes}{' '}
-            {plural(minutes, 'минута', 'минуты', 'минут')}
-            {(campaign.modFactor ?? 1) > 1
-              ? ` · звёзды с учётом ${campaign.modLabel ?? 'модов'} ×${fmtNum(campaign.modFactor ?? 1, 2)}`
-              : ''}
-            {streak > 1 ? ` · ${streak} ${plural(streak, 'день', 'дня', 'дней')} подряд` : ''}
-          </div>
+          <button className="btn run-collection" onClick={() => void toCollection()}>
+            <IconDownload size={14} /> в коллекцию osu!
+          </button>
         </div>
         <div className="run-bar" aria-hidden>
           <i style={{ width: `${total ? Math.max(3, (done / total) * 100) : 0}%` }} />
@@ -591,9 +606,6 @@ export function Campaign({ boot, onOpenMaps, onShowFinale, onViewArchive }: Prop
       <ArchiveList items={archive} onOpen={onViewArchive} />
 
       <div className="run-foot">
-        <button className="link-btn" onClick={() => void toCollection()}>
-          в коллекцию osu!
-        </button>
         <button className="link-btn" onClick={() => void rebuild()}>
           собрать забег заново
         </button>

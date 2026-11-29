@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import type { Bootstrap, CampaignState, FreshPlay, Settings } from './types';
 import { bridge, useLive } from './hooks';
@@ -17,7 +17,7 @@ import { Tutorial } from './components/Tutorial';
 import { UpdateBar } from './components/UpdateBar';
 import { RecordToast } from './components/RecordToast';
 import { Finale } from './components/Finale';
-import { accentStyle, themeCover, themeStyle } from './theme';
+import { THEMES, accentStyle, themeCover, themeStyle } from './theme';
 import { useCoverAccent } from './components/accent';
 
 // Live data arrives 20 times a second. Pages that do not depend on it should
@@ -185,6 +185,21 @@ export default function App() {
     themeStyle(theme) ??
     (coverAccent ? accentStyle(coverAccent.a, coverAccent.b, coverAccent.tint, coverAccent.soft) : undefined);
 
+  // One honest line in Settings: where the accent came from and the two colours
+  // actually in use. Memoised so the settings page does not re-render 20 a second.
+  const accentInfo = useMemo(() => {
+    if (theme !== 'cover') {
+      const choice = THEMES.find((item) => item.key === theme) ?? THEMES[0];
+      return { source: `тема «${choice.label}»`, a: choice.pink, b: choice.violet };
+    }
+    const source = !accentCover
+      ? 'обложки пока нет'
+      : accentCover.startsWith('http://127.0.0.1:')
+        ? 'обложка текущей карты (tosu)'
+        : 'обложка карты (CDN)';
+    return { source, a: coverAccent?.a, b: coverAccent?.b };
+  }, [theme, accentCover, coverAccent]);
+
   const campaign = boot?.campaign ?? null;
   const campaignDone = Boolean(
     campaign && campaign.progress.total > 0 && campaign.progress.done === campaign.progress.total,
@@ -307,7 +322,13 @@ export default function App() {
 
               {tab === 'settings' &&
                 (boot ? (
-                  <MemoSettings boot={boot} onPatch={patch} onScan={rescan} onRefresh={refreshApi} />
+                  <MemoSettings
+                    boot={boot}
+                    onPatch={patch}
+                    onScan={rescan}
+                    onRefresh={refreshApi}
+                    accent={accentInfo}
+                  />
                 ) : (
                   <div className="empty">Читаю данные…</div>
                 ))}
