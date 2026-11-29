@@ -37,6 +37,15 @@ class TosuBridge {
     if (this.closed) return;
     const base = `ws://127.0.0.1:${this.port}`;
 
+    // Старые сокеты закрываем до создания новых: иначе они копятся, а мёртвый
+    // precise оставляет hitErrors и клавиши замороженными навсегда.
+    try {
+      this.ws?.terminate();
+      this.precise?.terminate();
+    } catch {
+      /* ignore */
+    }
+
     try {
       this.ws = new WebSocket(`${base}/websocket/v2`);
       this.precise = new WebSocket(`${base}/websocket/v2/precise`);
@@ -45,12 +54,16 @@ class TosuBridge {
       return;
     }
 
-    this.ws.on('open', () => {
+    // Держим пару локально: обработчик старого сокета не должен трогать новые.
+    const ws = this.ws;
+    const precise = this.precise;
+
+    ws.on('open', () => {
       this.connected = true;
       this.onStatus?.({ connected: true, port: this.port });
     });
 
-    this.ws.on('message', (raw) => {
+    ws.on('message', (raw) => {
       try {
         this.state = JSON.parse(raw.toString());
         this.onUpdate?.();
@@ -59,7 +72,7 @@ class TosuBridge {
       }
     });
 
-    this.precise.on('message', (raw) => {
+    precise.on('message', (raw) => {
       try {
         const data = JSON.parse(raw.toString());
         this.hitErrors = Array.isArray(data.hitErrors) ? data.hitErrors : [];
@@ -70,19 +83,30 @@ class TosuBridge {
       }
     });
 
+    let dropped = false;
     const drop = () => {
+      // Обрыв любого из двух запускает один reconnect на пару, а не два подряд.
+      if (dropped) return;
+      dropped = true;
       if (this.connected) {
         this.connected = false;
         this.state = null;
         this.hitErrors = [];
         this.onStatus?.({ connected: false, port: this.port });
       }
+      try {
+        ws.terminate();
+        precise.terminate();
+      } catch {
+        /* ignore */
+      }
       this.scheduleReconnect();
     };
 
-    this.ws.on('close', drop);
-    this.ws.on('error', drop);
-    this.precise.on('error', () => {});
+    ws.on('close', drop);
+    ws.on('error', drop);
+    precise.on('close', drop);
+    precise.on('error', drop);
   }
 
   scheduleReconnect() {

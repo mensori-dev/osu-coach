@@ -686,7 +686,7 @@ ipcMain.handle('profile:export', async () => {
     const payload = {
       app: 'osu-coach',
       exportedAt: Date.now(),
-      settings,
+      settings: { ...settings, apiClientSecret: '' },
       scan,
       profile,
       campaign: campaignStore.load(),
@@ -1042,7 +1042,12 @@ ipcMain.handle('cover:data', async (event, url) => {
     if (!buf.length || buf.length > 8_000_000) return null;
     const type = res.headers.get('content-type') || 'image/jpeg';
     const data = `data:${type};base64,${buf.toString('base64')}`;
-    if (!local) coverCache.set(url, { at: Date.now(), data });
+    if (!local) {
+      coverCache.set(url, { at: Date.now(), data });
+      // Лимит: иначе каждая обложка (~10 МБ base64) живёт до перезапуска.
+      // Удаляем самую старую по порядку вставки.
+      if (coverCache.size > 50) coverCache.delete(coverCache.keys().next().value);
+    }
     return data;
   } catch {
     return null;
