@@ -283,6 +283,7 @@ export interface ApiSnapshot {
 
 export type Device = 'mouse' | 'tablet' | 'touchpad' | 'unknown';
 export type Theme = 'cover' | 'rose' | 'neon' | 'sunset' | 'night';
+export type Language = 'ru' | 'en';
 export type Tapping = 'single' | 'alternate' | 'two' | 'depends' | 'unknown';
 export type Goal = 'accuracy' | 'pp' | 'consistency' | 'speed' | 'fun';
 export type PlayStyle = 'jumps' | 'streams' | 'tech' | 'mixed' | 'unknown';
@@ -320,6 +321,9 @@ export interface Settings {
   music: string;
   annoy: Annoy;
   theme: Theme;
+  language: Language;
+  /** False until the first launch picks a language from the system one. */
+  languageChosen: boolean;
   overlay: boolean;
   overlayPos: OverlayPos;
   mapFilters: MapFilters;

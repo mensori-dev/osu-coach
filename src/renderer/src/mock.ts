@@ -1,4 +1,4 @@
-import type { Bootstrap, Bridge, LivePayload, ScanResult } from './types';
+import type { Bootstrap, Bridge, LivePayload, ScanResult, Settings } from './types';
 
 const MAP = {
   id: 1,
@@ -530,6 +530,42 @@ const best = [
 const engine = new DemoEngine();
 
 export function createMockBridge(): Bridge {
+  // Mutable on purpose: the language switch and onboarding write here, and the
+  // periodic data push must not fall back to the defaults mid-session.
+  let settings: Settings = {
+    user: 'mens0ri',
+    demo: true,
+    tosuPort: 24050,
+    tosuPath: 'C:\\tosu\\tosu.exe',
+    osuDir: 'C:\\Users\\skamm\\AppData\\Local\\osu!',
+    apiClientId: '00000',
+    apiClientSecret: '',
+    onboarded: !window.location.search.includes('onboarding'),
+    tutorialSeen: true,
+    device: 'mouse',
+    tapping: 'alternate',
+    goal: 'accuracy',
+    dailyMinutes: 60,
+    style: 'mixed',
+    modPref: 'nm',
+    music: 'Bring Me The Horizon, Drum and Bass',
+    annoy: 'misses',
+    theme: 'cover',
+    language: 'ru',
+    languageChosen: true,
+    overlay: false,
+    overlayPos: 'tl',
+    mapFilters: {
+      genres: [],
+      languages: [],
+      rankedOnly: false,
+      hideArtists: [],
+      hideMappers: [],
+      likedArtists: [],
+      likedMappers: [],
+    },
+  };
+
   let listeners: ((p: LivePayload) => void)[] = [];
   let last = Date.now();
   setInterval(() => {
@@ -542,37 +578,7 @@ export function createMockBridge(): Bridge {
 
   return {
     bootstrap: async (): Promise<Bootstrap> => ({
-      settings: {
-        user: 'mens0ri',
-        demo: true,
-        tosuPort: 24050,
-        tosuPath: 'C:\\tosu\\tosu.exe',
-        osuDir: 'C:\\Users\\skamm\\AppData\\Local\\osu!',
-        apiClientId: '00000',
-        apiClientSecret: '',
-        onboarded: !window.location.search.includes('onboarding'),
-        tutorialSeen: true,
-        device: 'mouse',
-        tapping: 'alternate',
-        goal: 'accuracy',
-        dailyMinutes: 60,
-        style: 'mixed',
-        modPref: 'nm',
-        music: 'Bring Me The Horizon, Drum and Bass',
-        annoy: 'misses',
-        theme: 'cover',
-        overlay: false,
-        overlayPos: 'tl',
-        mapFilters: {
-          genres: [],
-          languages: [],
-          rankedOnly: false,
-          hideArtists: [],
-          hideMappers: [],
-          likedArtists: [],
-          likedMappers: [],
-        },
-      },
+      settings,
       live: engine.payload(),
       scan,
       api: {
@@ -704,38 +710,10 @@ export function createMockBridge(): Bridge {
     downloadMap: async () => ({ ok: true, path: 'mock.osz' }),
     launchTosu: async () => ({ ok: true, path: 'C:\\tosu\\tosu.exe', up: true }),
     pickTosu: async () => ({ ok: true, path: 'C:\\tosu\\tosu.exe' }),
-    setSettings: async (patch) => ({
-      user: 'mens0ri',
-      demo: true,
-      tosuPort: 24050,
-      tosuPath: 'C:\\tosu\\tosu.exe',
-      osuDir: '',
-      apiClientId: '00000',
-      apiClientSecret: '',
-      onboarded: true,
-      tutorialSeen: true,
-      device: 'mouse',
-      tapping: 'alternate',
-      goal: 'accuracy',
-      dailyMinutes: 60,
-      style: 'mixed',
-      modPref: 'nm',
-      music: 'Bring Me The Horizon, Drum and Bass',
-      annoy: 'misses',
-      theme: 'cover',
-      overlay: false,
-      overlayPos: 'tl',
-      mapFilters: {
-        genres: [],
-        languages: [],
-        rankedOnly: false,
-        hideArtists: [],
-        hideMappers: [],
-        likedArtists: [],
-        likedMappers: [],
-      },
-      ...patch,
-    }),
+    setSettings: async (patch) => {
+      settings = { ...settings, ...patch };
+      return settings;
+    },
     openExternal: async () => true,
     updates: {
       state: async () => ({ status: 'dev', version: '', percent: 0, error: '', checkedAt: 0, manual: false }),

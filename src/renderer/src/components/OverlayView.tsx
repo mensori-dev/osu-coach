@@ -1,7 +1,9 @@
 import { useCampaign, useLive } from '../hooks';
+import { useT } from '../i18n';
 import { fmtNum, fmtTime } from '../utils';
 
 export function OverlayView() {
+  const t = useT();
   const live = useLive();
   const campaign = useCampaign();
   const map = live?.beatmap;
@@ -16,14 +18,18 @@ export function OverlayView() {
         <div className="ov-top">
           <div className="ov-map">
             <b>{map.title}</b>
-            <span>{passed == null ? 'результат' : passed ? 'этап зачтён' : 'до цели не дотянул'}</span>
+            <span>{passed == null ? t('результат') : passed ? t('этап зачтён') : t('до цели не дотянул')}</span>
           </div>
           <div className="ov-stars">{fmtNum(play.accuracy, 2)}%</div>
         </div>
         <div className="ov-goal-line">
           {stage
-            ? `цель ≥ ${fmtNum(stage.targetAcc, 1)}% · ≤ ${stage.maxMiss} промахов · ${play.hits.miss} в этом заходе`
-            : `${play.hits.miss} ${play.hits.miss === 1 ? 'промах' : 'промахов'} · ${play.maxCombo} комбо`}
+            ? t('цель ≥ {acc}% · ≤ {misses} промахов · {got} в этом заходе', {
+                acc: fmtNum(stage.targetAcc, 1),
+                misses: stage.maxMiss,
+                got: play.hits.miss,
+              })
+            : `${play.hits.miss} ${t(play.hits.miss === 1 ? 'промах' : 'промахов')} · ${play.maxCombo} ${t('комбо')}`}
         </div>
       </div>
     );
@@ -33,7 +39,7 @@ export function OverlayView() {
     return (
       <div className="ov ov-idle">
         <span className="ov-dot" />
-        osu! coach · жду игру
+        {t('osu! coach · жду игру')}
       </div>
     );
   }
@@ -55,7 +61,7 @@ export function OverlayView() {
 
       {stage && (
         <div className="ov-goal-line">
-          цель ≥ {fmtNum(stage.targetAcc, 1)}% · ≤ {stage.maxMiss} промахов
+          {t('цель ≥ {acc}% · ≤ {misses} промахов', { acc: fmtNum(stage.targetAcc, 1), misses: stage.maxMiss })}
         </div>
       )}
 
@@ -65,7 +71,7 @@ export function OverlayView() {
           <span>%</span>
         </div>
         <div className="ov-combo">
-          комбо <b>{play.combo}</b>
+          {t('комбо')} <b>{play.combo}</b>
           <i>/{map.maxCombo}</i>
         </div>
         <div className="ov-stats">

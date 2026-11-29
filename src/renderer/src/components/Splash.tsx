@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { loadingTips } from '../tips';
+import { useT } from '../i18n';
 import { BrandMark } from './BrandMark';
 
 /**
@@ -8,6 +9,7 @@ import { BrandMark } from './BrandMark';
  * has nothing honest to show, so it shows what it is doing and a useful line.
  */
 export function Splash({ error, onRetry }: { error?: string | null; onRetry?: () => void }) {
+  const t = useT();
   const [index, setIndex] = useState(() => Math.floor(Math.random() * loadingTips.length));
 
   useEffect(() => {
@@ -40,7 +42,7 @@ export function Splash({ error, onRetry }: { error?: string | null; onRetry?: ()
             <p className="splash-error">{error}</p>
             {onRetry && (
               <button className="btn ghost" onClick={onRetry}>
-                попробовать ещё раз
+                {t('попробовать ещё раз')}
               </button>
             )}
           </>
@@ -52,7 +54,7 @@ export function Splash({ error, onRetry }: { error?: string | null; onRetry?: ()
                 <i />
                 <i />
               </span>
-              читаю базу osu!
+              {t('читаю базу osu!')}
             </div>
 
             <div className="splash-tip">
@@ -64,7 +66,7 @@ export function Splash({ error, onRetry }: { error?: string | null; onRetry?: ()
                   exit={{ opacity: 0, y: -6 }}
                   transition={{ duration: 0.28, ease: 'easeOut' }}
                 >
-                  {loadingTips[index]}
+                  {t(loadingTips[index])}
                 </motion.span>
               </AnimatePresence>
             </div>

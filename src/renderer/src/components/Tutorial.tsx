@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import type { Tab } from './TitleBar';
+import { useT } from '../i18n';
 import { BrandMark } from './BrandMark';
 
 interface Step {
@@ -91,6 +92,7 @@ const STEPS: Step[] = [
 ];
 
 export function Tutorial({ onTab, onClose }: { onTab: (tab: Tab) => void; onClose: () => void }) {
+  const t = useT();
   const [index, setIndex] = useState(0);
   const step = STEPS[index];
   const last = index === STEPS.length - 1;
@@ -110,11 +112,11 @@ export function Tutorial({ onTab, onClose }: { onTab: (tab: Tab) => void; onClos
           <span className="tour-mark">
             <BrandMark size={22} />
           </span>
-          <b>как этим пользоваться</b>
+          <b>{t('как этим пользоваться')}</b>
           <span className="tour-count">
             {index + 1} / {STEPS.length}
           </span>
-          <button className="tour-x" onClick={onClose} aria-label="Закрыть">
+          <button className="tour-x" onClick={onClose} aria-label={t('Закрыть')}>
             ×
           </button>
         </div>
@@ -126,18 +128,18 @@ export function Tutorial({ onTab, onClose }: { onTab: (tab: Tab) => void; onClos
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.2, ease: 'easeOut' }}
         >
-          <h3>{step.title}</h3>
-          <p>{step.body}</p>
+          <h3>{t(step.title)}</h3>
+          <p>{t(step.body)}</p>
           <ul>
             {step.points.map((point) => (
-              <li key={point}>{point}</li>
+              <li key={point}>{t(point)}</li>
             ))}
           </ul>
         </motion.div>
 
         <div className="tour-foot">
           <button className="btn ghost" onClick={() => go(index - 1)} disabled={index === 0}>
-            назад
+            {t('назад')}
           </button>
 
           <div className="tour-dots">
@@ -146,7 +148,7 @@ export function Tutorial({ onTab, onClose }: { onTab: (tab: Tab) => void; onClos
                 key={item.key}
                 className={'tour-dot' + (dotIndex === index ? ' on' : '')}
                 onClick={() => go(dotIndex)}
-                aria-label={item.title}
+                aria-label={t(item.title)}
               />
             ))}
           </div>
@@ -159,17 +161,17 @@ export function Tutorial({ onTab, onClose }: { onTab: (tab: Tab) => void; onClos
                 onClose();
               }}
             >
-              открыть раздел
+              {t('открыть раздел')}
             </button>
           )}
 
           {last ? (
             <button className="btn" onClick={onClose}>
-              понял
+              {t('понял')}
             </button>
           ) : (
             <button className="btn" onClick={() => go(index + 1)}>
-              дальше
+              {t('дальше')}
             </button>
           )}
         </div>

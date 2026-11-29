@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import type { LivePayload } from '../types';
+import { useT } from '../i18n';
 import { BrandMark } from './BrandMark';
 import { IconClose, IconCompress, IconExpand, IconMinus, IconSquare } from './Icons';
 
@@ -26,6 +27,7 @@ interface Props {
 }
 
 export function TitleBar({ tab, onTab, live, demo, onDemo, onHelp }: Props) {
+  const t = useT();
   const connected = Boolean(live?.tosu.connected);
   const [winState, setWinState] = useState({ maximized: false, fullscreen: false });
 
@@ -74,45 +76,45 @@ export function TitleBar({ tab, onTab, live, demo, onDemo, onHelp }: Props) {
                 transition={{ type: 'spring', stiffness: 420, damping: 34 }}
               />
             )}
-            <span style={{ position: 'relative' }}>{item.label}</span>
+            <span style={{ position: 'relative' }}>{t(item.label)}</span>
           </button>
         ))}
       </nav>
 
       <div className="spacer" />
 
-      <button className="help-btn" onClick={onHelp} title="как пользоваться" aria-label="Как пользоваться">
+      <button className="help-btn" onClick={onHelp} title={t('как пользоваться')} aria-label={t('как пользоваться')}>
         ?
       </button>
 
       <button
         className="status-pill"
         onClick={() => onDemo(!demo)}
-        title={demo ? 'Выключить демо-режим' : 'Включить демо-режим'}
+        title={demo ? t('Выключить демо-режим') : t('Включить демо-режим')}
       >
         <i className={'dot ' + status.tone} />
-        <span className="status-text">{status.text}</span>
+        <span className="status-text">{t(status.text)}</span>
       </button>
 
       <div className="win-controls">
-        <button className="win-btn" onClick={() => window.api?.win.min()} aria-label="Свернуть">
+        <button className="win-btn" onClick={() => window.api?.win.min()} aria-label={t('Свернуть')}>
           <IconMinus />
         </button>
         <button
           className="win-btn"
           onClick={() => window.api?.win.full()}
-          aria-label={full ? 'Выйти из полного экрана' : 'На весь экран'}
+          aria-label={full ? t('Выйти из полного экрана') : t('На весь экран')}
         >
           {full ? <IconCompress /> : <IconExpand />}
         </button>
         <button
           className="win-btn"
           onClick={() => window.api?.win.max()}
-          aria-label={maxed ? 'Вернуть окно' : 'Развернуть'}
+          aria-label={maxed ? t('Вернуть окно') : t('Развернуть')}
         >
           <IconSquare />
         </button>
-        <button className="win-btn close" onClick={() => window.api?.win.close()} aria-label="Закрыть">
+        <button className="win-btn close" onClick={() => window.api?.win.close()} aria-label={t('Закрыть')}>
           <IconClose />
         </button>
       </div>

@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import type { BeatmapInfo, Bootstrap, LivePayload, PlayInfo } from '../types';
 import { accTone, fmtInt, fmtNum, fmtRank, fmtTime, isRankedStatus } from '../utils';
 import { useTween } from '../hooks';
+import { useLang, useT } from '../i18n';
 import { buildTips } from '../tips';
 import type { Tab } from './TitleBar';
 import { TipCard } from './TipCard';
@@ -34,6 +35,7 @@ export function LiveView({ live, demo, boot, accent = true, onDemo, onOpenPlays,
 }
 
 function PlayScreen({ live, accent }: { live: LivePayload; accent: boolean }) {
+  const t = useT();
   const map = live.beatmap!;
   const play = live.play!;
   const coverAccent = useCoverAccent(live.cover);
@@ -71,7 +73,7 @@ function PlayScreen({ live, accent }: { live: LivePayload; accent: boolean }) {
             <span>
               <b>{fmtTime(play.elapsedMs)}</b> / {fmtTime(play.totalMs)}
             </span>
-            <span className="tiny">прогресс карты</span>
+            <span className="tiny">{t('прогресс карты')}</span>
           </div>
           <div className="progress-track">
             <div className="progress-fill" style={{ width: `${Math.round(play.progress * 1000) / 10}%` }} />
@@ -81,7 +83,7 @@ function PlayScreen({ live, accent }: { live: LivePayload; accent: boolean }) {
         <div className="card ur-card">
           <span className="card-title">Unstable Rate</span>
           <span className="ur-num">{Math.round(play.ur)}</span>
-          <span className="tiny">{biasText(live.hitErrors)}</span>
+          <span className="tiny">{t(biasText(live.hitErrors))}</span>
         </div>
       </div>
     </motion.div>
@@ -96,6 +98,7 @@ function biasText(errors: number[]): string {
 }
 
 function MapCard({ map, cover, held = false }: { map: BeatmapInfo; cover: string | null; held?: boolean }) {
+  const t = useT();
   const [failed, setFailed] = useState(false);
   const src = cover ? `${cover}${cover.includes('?') ? '&' : '?'}v=${map.id}` : null;
 
@@ -108,7 +111,7 @@ function MapCard({ map, cover, held = false }: { map: BeatmapInfo; cover: string
           <IconStar />
           {fmtNum(map.stars, 2)}
         </div>
-        <PreviewButton setId={map.setId} className="map-preview" size={12} label="трек" />
+        <PreviewButton setId={map.setId} className="map-preview" size={12} label={t('трек')} />
         <div className="map-meta">
           <div className="map-title">{map.title}</div>
           <div className="map-artist">{map.artist}</div>
@@ -137,7 +140,7 @@ function MapCard({ map, cover, held = false }: { map: BeatmapInfo; cover: string
             <b>{Math.round(map.bpm)}</b> BPM
           </span>
           <span className="chip">
-            <b>{fmtInt(map.objects)}</b> объектов
+            <b>{fmtInt(map.objects)}</b> {t('объектов')}
           </span>
         </div>
         {map.kiai && (
@@ -170,6 +173,7 @@ function PlayerMini({ player }: { player: NonNullable<LivePayload['player']> }) 
 }
 
 function AccuracyRing({ acc, ur }: { acc: number; ur: number }) {
+  const t = useT();
   const shown = useTween(acc);
   const radius = 104;
   const circumference = 2 * Math.PI * radius;
@@ -213,7 +217,7 @@ function AccuracyRing({ acc, ur }: { acc: number; ur: number }) {
           {fmtNum(shown, 2)}
           <small>%</small>
         </div>
-        <div className="ring-label">точность</div>
+        <div className="ring-label">{t('точность')}</div>
         <div className="ring-sub">
           <span className="dot" style={{ background: `var(--${tone})`, boxShadow: 'none', width: 6, height: 6 }} />
           UR {Math.round(ur)}
@@ -248,6 +252,7 @@ function HitsRow({ play }: { play: PlayInfo }) {
 }
 
 function PpCard({ play, status }: { play: PlayInfo; status?: number }) {
+  const t = useT();
   const ranked = isRankedStatus(status);
   const current = useTween(ranked ? play.pp.current : 0);
   const max = Math.max(play.pp.max, play.pp.fc, 1);
@@ -260,8 +265,10 @@ function PpCard({ play, status }: { play: PlayInfo; status?: number }) {
       <div className="card pp-card unranked">
         <span className="card-title">pp</span>
         <div className="pp-unranked">
-          <b>не считается</b>
-          <span>карта не ранкнута: pending, loved или graveyard. Играй на точность и комбо — pp тут не дадут.</span>
+          <b>{t('не считается')}</b>
+          <span>
+            {t('карта не ранкнута: pending, loved или graveyard. Играй на точность и комбо — pp тут не дадут.')}
+          </span>
         </div>
       </div>
     );
@@ -269,18 +276,20 @@ function PpCard({ play, status }: { play: PlayInfo; status?: number }) {
 
   return (
     <div className="card pp-card">
-      <span className="card-title">pp сейчас</span>
+      <span className="card-title">{t('pp сейчас')}</span>
       <div className="pp-main">
         <span className="num">{fmtNum(current, 0)}</span>
         <span className="unit">pp</span>
       </div>
       <div className="pp-delta">
-        {gain >= 1 ? `+${fmtNum(gain, 0)} pp, если доиграешь чисто` : 'держишь максимум, не сломай'}
+        {gain >= 1
+          ? t('+{gain} pp, если доиграешь чисто', { gain: fmtNum(gain, 0) })
+          : t('держишь максимум, не сломай')}
       </div>
       <div className="pp-bars">
         <div>
           <div className="pp-row">
-            <span>потенциал FC</span>
+            <span>{t('потенциал FC')}</span>
             <b>{fmtNum(play.pp.fc, 0)} pp</b>
           </div>
           <div className="pp-track">
@@ -289,7 +298,7 @@ function PpCard({ play, status }: { play: PlayInfo; status?: number }) {
         </div>
         <div>
           <div className="pp-row">
-            <span>максимум карты</span>
+            <span>{t('максимум карты')}</span>
             <b>{fmtNum(play.pp.max, 0)} pp</b>
           </div>
           <div className="pp-track">
@@ -302,14 +311,15 @@ function PpCard({ play, status }: { play: PlayInfo; status?: number }) {
 }
 
 function ComboCard({ play }: { play: PlayInfo }) {
+  const t = useT();
   return (
     <div className="card combo-card">
       <div className="combo-block">
-        <span className="combo-sub">комбо</span>
+        <span className="combo-sub">{t('комбо')}</span>
         <span key={play.combo} className="combo-num pop">
           {fmtInt(play.combo)}
         </span>
-        <span className="tiny">макс {fmtInt(play.maxCombo)}</span>
+        <span className="tiny">{t('макс {max}', { max: fmtInt(play.maxCombo) })}</span>
       </div>
       <div className="rank-letter">{play.rank || '—'}</div>
     </div>
@@ -317,11 +327,12 @@ function ComboCard({ play }: { play: PlayInfo }) {
 }
 
 function ScoreCard({ play }: { play: PlayInfo }) {
+  const t = useT();
   const score = useTween(play.score, 0.22);
   return (
     <div className="card score-card">
       <div>
-        <span className="card-title">счёт</span>
+        <span className="card-title">{t('счёт')}</span>
         <div className="score-num">{fmtInt(score)}</div>
       </div>
       <div className="chips">
@@ -383,11 +394,15 @@ function IdleScreen({
   onDemo: (on: boolean) => void;
   onTab?: (tab: Tab) => void;
 }) {
+  const t = useT();
   const connected = Boolean(live?.tosu.connected);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null);
 
-  const tips = useMemo(() => buildTips(boot ?? null), [boot]);
+  const lang = useLang();
+  // The language is not used inside; it only rebuilds translated text.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const tips = useMemo(() => buildTips(boot ?? null), [boot, lang]);
   const [tipIndex, setTipIndex] = useState(0);
   const tip = tips[tipIndex % tips.length];
 
@@ -404,15 +419,15 @@ function IdleScreen({
     try {
       const res = await window.api?.launchTosu();
       if (!res || !res.ok) {
-        if (res?.cancelled) setNote({ tone: 'bad', text: 'UAC закрыли, tosu не стартовал.' });
-        else if (res?.notFound) setNote({ tone: 'bad', text: 'Не нашёл tosu.exe. Укажи путь вручную.' });
-        else setNote({ tone: 'bad', text: res?.error || 'Не получилось запустить tosu.' });
+        if (res?.cancelled) setNote({ tone: 'bad', text: t('UAC закрыли, tosu не стартовал.') });
+        else if (res?.notFound) setNote({ tone: 'bad', text: t('Не нашёл tosu.exe. Укажи путь вручную.') });
+        else setNote({ tone: 'bad', text: res?.error || t('Не получилось запустить tosu.') });
       } else if (res.already) {
-        setNote({ tone: 'ok', text: 'tosu уже работает, подключаюсь.' });
+        setNote({ tone: 'ok', text: t('tosu уже работает, подключаюсь.') });
       } else if (res.up === false) {
-        setNote({ tone: 'ok', text: 'tosu открылся, но ещё не отвечает. Дай ему пару секунд.' });
+        setNote({ tone: 'ok', text: t('tosu открылся, но ещё не отвечает. Дай ему пару секунд.') });
       } else {
-        setNote({ tone: 'ok', text: 'tosu запущен от админа. Жду подключения…' });
+        setNote({ tone: 'ok', text: t('tosu запущен от админа. Жду подключения…') });
       }
     } catch (err) {
       setNote({ tone: 'bad', text: String(err instanceof Error ? err.message : err) });
@@ -423,7 +438,7 @@ function IdleScreen({
 
   const pick = async () => {
     const res = await window.api?.pickTosu();
-    if (res?.ok) setNote({ tone: 'ok', text: `Путь сохранён: ${res.path}` });
+    if (res?.ok) setNote({ tone: 'ok', text: t('Путь сохранён: {path}', { path: res.path ?? '' }) });
   };
 
   return (
@@ -434,22 +449,22 @@ function IdleScreen({
           <span className="ring2" />
           <span className="core" />
         </div>
-        <h1>{title}</h1>
-        <p>{text}</p>
+        <h1>{t(title)}</h1>
+        <p>{t(text)}</p>
 
         <div className="actions">
           {!demo && !connected && (
             <>
               <button className="btn primary" onClick={() => void launch()} disabled={busy}>
-                <IconPlay /> {busy ? 'Запускаю…' : 'Запустить tosu'}
+                <IconPlay /> {busy ? t('Запускаю…') : t('Запустить tosu')}
               </button>
               <button className="btn ghost" onClick={() => void pick()} disabled={busy}>
-                Указать tosu.exe
+                {t('Указать tosu.exe')}
               </button>
             </>
           )}
           <button className={'btn ' + (demo ? 'ghost' : 'ghost')} onClick={() => onDemo(!demo)}>
-            {demo ? 'Выключить демо' : 'Включить демо'}
+            {demo ? t('Выключить демо') : t('Включить демо')}
           </button>
         </div>
 
@@ -457,21 +472,22 @@ function IdleScreen({
 
         {!demo && !connected && (
           <p className="tiny" style={{ maxWidth: 460 }}>
-            Если tosu ещё нет —{' '}
+            {t('Если tosu ещё нет —')}{' '}
             <button
               className="link-btn"
               onClick={() => window.api?.openExternal('https://github.com/tosuapp/tosu/releases')}
             >
-              скачать с GitHub
+              {t('скачать с GitHub')}
             </button>
-            , распаковать куда угодно и нажать «Запустить tosu». Windows спросит UAC — согласись, иначе tosu не увидит
-            osu!.
+            {t(
+              ', распаковать куда угодно и нажать «Запустить tosu». Windows спросит UAC — согласись, иначе tosu не увидит osu!.',
+            )}
           </p>
         )}
 
         {demo && (
           <p className="tiny" style={{ maxWidth: 420 }}>
-            Демо не трогает игру и ничего не отправляет на сервер.
+            {t('Демо не трогает игру и ничего не отправляет на сервер.')}
           </p>
         )}
 
@@ -499,6 +515,7 @@ function ResultsScreen({
   accent: boolean;
   onOpenPlays?: (mapId?: number) => void;
 }) {
+  const t = useT();
   const map = live.beatmap!;
   const play = live.play!;
   const acc = useTween(play.accuracy);
@@ -527,19 +544,19 @@ function ResultsScreen({
           <div className="results-grid">
             <div className="results-cell">
               <b>{fmtNum(acc, 2)}%</b>
-              <span>точность</span>
+              <span>{t('точность')}</span>
             </div>
             <div className="results-cell">
               <b>{isRankedStatus(map.status) ? fmtNum(play.pp.current, 0) : '—'}</b>
-              <span>{isRankedStatus(map.status) ? 'pp' : 'без pp'}</span>
+              <span>{isRankedStatus(map.status) ? 'pp' : t('без pp')}</span>
             </div>
             <div className="results-cell">
               <b>{fmtInt(play.score)}</b>
-              <span>счёт</span>
+              <span>{t('счёт')}</span>
             </div>
             <div className="results-cell">
               <b>{fmtInt(play.maxCombo)}</b>
-              <span>комбо</span>
+              <span>{t('комбо')}</span>
             </div>
           </div>
 
@@ -560,14 +577,14 @@ function ResultsScreen({
 
           <div className="results-actions">
             <button className="btn primary" onClick={() => onOpenPlays?.(map.id)}>
-              <IconSpark size={14} /> открыть разбор
+              <IconSpark size={14} /> {t('открыть разбор')}
             </button>
-            <PreviewButton setId={map.setId} size={12} label="послушать трек" />
+            <PreviewButton setId={map.setId} size={12} label={t('послушать трек')} />
           </div>
 
           <p className="tiny results-hint">
-            <IconSpark size={12} /> разбор последних игр лежит во вкладке «Разборы». Вернёшься в osu! — этот экран
-            сменится сам.
+            <IconSpark size={12} />{' '}
+            {t('разбор последних игр лежит во вкладке «Разборы». Вернёшься в osu! — этот экран сменится сам.')}
           </p>
         </motion.div>
       </AnimatePresence>

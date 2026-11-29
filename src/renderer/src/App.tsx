@@ -19,7 +19,7 @@ import { RecordToast } from './components/RecordToast';
 import { Finale } from './components/Finale';
 import { THEMES, accentStyle, themeCover, themeStyle } from './theme';
 import { useCoverAccent } from './components/accent';
-
+import { setLang, useLang, useT } from './i18n';
 // Live data arrives 20 times a second. Pages that do not depend on it should
 // not re-render that often, so they are memoised and receive stable callbacks.
 const MemoPlays = memo(PlaysView);
@@ -30,6 +30,8 @@ const MemoProfile = memo(ProfileView);
 const MemoSettings = memo(SettingsView);
 
 export default function App() {
+  const t = useT();
+  const lang = useLang();
   const [tab, setTab] = useState<Tab>('live');
   // Which play the «разборы» tab should open on, set by «открыть разбор».
   const [focusPlay, setFocusPlay] = useState<{ id: number; at: number } | null>(null);
@@ -80,6 +82,18 @@ export default function App() {
     const saved = await bridge.setSettings(next);
     setBoot((prev) => (prev ? { ...prev, settings: saved } : prev));
   }, []);
+
+  // The main process has already resolved the first launch from the system
+  // language and saved it, so the renderer only mirrors the stored value.
+  const savedLang = boot?.settings.language;
+  useEffect(() => {
+    if (savedLang) setLang(savedLang);
+  }, [savedLang]);
+
+  // Assistive tech and spellcheckers read the document language.
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   const goMaps = useCallback(() => setTab('maps'), []);
   const goPlays = useCallback((mapId?: number) => {
@@ -190,15 +204,15 @@ export default function App() {
   const accentInfo = useMemo(() => {
     if (theme !== 'cover') {
       const choice = THEMES.find((item) => item.key === theme) ?? THEMES[0];
-      return { source: `тема «${choice.label}»`, a: choice.pink, b: choice.violet };
+      return { source: t('тема «{name}»', { name: t(choice.label) }), a: choice.pink, b: choice.violet };
     }
     const source = !accentCover
-      ? 'обложки пока нет'
+      ? t('обложки пока нет')
       : accentCover.startsWith('http://127.0.0.1:')
-        ? 'обложка текущей карты (tosu)'
-        : 'обложка карты (CDN)';
+        ? t('обложка текущей карты (tosu)')
+        : t('обложка карты (CDN)');
     return { source, a: coverAccent?.a, b: coverAccent?.b };
-  }, [theme, accentCover, coverAccent]);
+  }, [theme, accentCover, coverAccent, t]);
 
   const campaign = boot?.campaign ?? null;
   const campaignDone = Boolean(
@@ -288,21 +302,21 @@ export default function App() {
                 (boot ? (
                   <MemoPlays boot={boot} fresh={fresh} focus={focusPlay} onScan={rescan} />
                 ) : (
-                  <div className="empty">Читаю данные…</div>
+                  <div className="empty">{t('Читаю данные…')}</div>
                 ))}
 
               {tab === 'plan' &&
                 (boot ? (
                   <MemoPlan boot={boot} onOpenMaps={goMaps} onShowFinale={showFinale} onViewArchive={showFinale} />
                 ) : (
-                  <div className="empty">Читаю данные…</div>
+                  <div className="empty">{t('Читаю данные…')}</div>
                 ))}
 
               {tab === 'dash' &&
                 (boot ? (
                   <MemoDashboard boot={boot} live={live} onRefresh={refreshApi} onTab={setTab} />
                 ) : (
-                  <div className="empty">Читаю данные…</div>
+                  <div className="empty">{t('Читаю данные…')}</div>
                 ))}
 
               {tab === 'maps' &&
@@ -314,11 +328,15 @@ export default function App() {
                     onPatchSettings={patch}
                   />
                 ) : (
-                  <div className="empty">Читаю данные…</div>
+                  <div className="empty">{t('Читаю данные…')}</div>
                 ))}
 
               {tab === 'profile' &&
-                (boot ? <MemoProfile boot={boot} onScan={rescan} /> : <div className="empty">Читаю данные…</div>)}
+                (boot ? (
+                  <MemoProfile boot={boot} onScan={rescan} />
+                ) : (
+                  <div className="empty">{t('Читаю данные…')}</div>
+                ))}
 
               {tab === 'settings' &&
                 (boot ? (
@@ -330,7 +348,7 @@ export default function App() {
                     accent={accentInfo}
                   />
                 ) : (
-                  <div className="empty">Читаю данные…</div>
+                  <div className="empty">{t('Читаю данные…')}</div>
                 ))}
             </motion.div>
           </AnimatePresence>

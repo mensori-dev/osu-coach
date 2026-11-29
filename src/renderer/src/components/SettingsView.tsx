@@ -4,6 +4,8 @@ import { bridge } from '../hooks';
 import { fmtInt } from '../utils';
 import { THEMES } from '../theme';
 import { IconDownload, IconExternal, IconRefresh } from './Icons';
+import { reportUrl } from './report';
+import { setLang, useT } from '../i18n';
 
 interface Props {
   boot: Bootstrap;
@@ -65,6 +67,7 @@ const UPDATE_TEXT: Record<UpdateState['status'], string> = {
 };
 
 function UpdateRow() {
+  const t = useT();
   const [state, setState] = useState<UpdateState | null>(null);
 
   useEffect(() => {
@@ -90,26 +93,27 @@ function UpdateRow() {
   return (
     <>
       <p className="set-desc">
-        Обновления берутся с GitHub, откуда ты скачал приложение. Ничего не качается само: жмёшь «обновить» — и версия
-        ставится поверх, настройки и данные остаются.
+        {t(
+          'Обновления берутся с GitHub, откуда ты скачал приложение. Ничего не качается само: жмёшь «обновить» — и версия ставится поверх, настройки и данные остаются.',
+        )}
       </p>
       <p className="note">
-        {UPDATE_TEXT[status]}
+        {t(UPDATE_TEXT[status])}
         {state?.version && status === 'available' ? ` · ${state.version}` : ''}
         {status === 'downloading' ? ` · ${state?.percent ?? 0}%` : ''}
       </p>
       <div className="actions" style={{ justifyContent: 'flex-start' }}>
         <button className="btn ghost" onClick={() => void bridge.updates.check()} disabled={busy}>
-          <IconRefresh /> проверить
+          <IconRefresh /> {t('проверить')}
         </button>
         {status === 'available' && (
           <button className="btn" onClick={() => void bridge.updates.download()}>
-            <IconDownload /> скачать {state?.version}
+            <IconDownload /> {t('скачать {version}', { version: state?.version ?? '' })}
           </button>
         )}
         {status === 'ready' && (
           <button className="btn" onClick={() => void bridge.updates.install()}>
-            перезапустить
+            {t('перезапустить')}
           </button>
         )}
       </div>
@@ -118,6 +122,7 @@ function UpdateRow() {
 }
 
 export function SettingsView({ boot, onPatch, onScan, onRefresh, accent }: Props) {
+  const t = useT();
   const [user, setUser] = useState(boot.settings.user);
   const [port, setPort] = useState(String(boot.settings.tosuPort));
   const [osuDir, setOsuDir] = useState(boot.settings.osuDir);
@@ -131,19 +136,20 @@ export function SettingsView({ boot, onPatch, onScan, onRefresh, accent }: Props
 
   return (
     <div className="settings fade-in">
-      <div className="set-group">связь</div>
+      <div className="set-group">{t('связь')}</div>
       <div className="card set-card">
         <div className="set-title">
-          Живые данные
-          <span className={'badge ' + (tosuOk ? 'ok' : 'warn')}>{tosuOk ? 'на связи' : 'нет связи'}</span>
+          {t('Живые данные')}
+          <span className={'badge ' + (tosuOk ? 'ok' : 'warn')}>{tosuOk ? t('на связи') : t('нет связи')}</span>
         </div>
         <p className="set-desc">
-          tosu читает состояние osu! и отдаёт его сюда. Запусти tosu, потом osu!. Если osu! запущен от админа — tosu
-          тоже от админа.
+          {t(
+            'tosu читает состояние osu! и отдаёт его сюда. Запусти tosu, потом osu!. Если osu! запущен от админа — tosu тоже от админа.',
+          )}
         </p>
 
         <div className="field">
-          <label>порт</label>
+          <label>{t('порт')}</label>
           <input
             className="input"
             value={port}
@@ -157,50 +163,53 @@ export function SettingsView({ boot, onPatch, onScan, onRefresh, accent }: Props
 
         <div className="actions" style={{ justifyContent: 'flex-start' }}>
           <button className="btn" onClick={() => bridge.openExternal('https://github.com/tosuapp/tosu/releases')}>
-            <IconDownload /> скачать tosu
+            <IconDownload /> {t('скачать tosu')}
           </button>
           <button className="btn ghost" onClick={() => bridge.openExternal('https://tosu.app')}>
-            <IconExternal /> документация
+            <IconExternal /> {t('документация')}
           </button>
         </div>
       </div>
 
       <div className="card set-card">
         <div className="set-title">
-          Демо-режим
+          {t('Демо-режим')}
           <span className={'badge ' + (boot.settings.demo ? 'warn' : '')}>
-            {boot.settings.demo ? 'включён' : 'выключен'}
+            {boot.settings.demo ? t('включён') : t('выключен')}
           </span>
         </div>
         <p className="set-desc">
-          Показывает интерфейс без игры. Удобно, чтобы посмотреть, что получится, или показать друзьям.
+          {t('Показывает интерфейс без игры. Удобно, чтобы посмотреть, что получится, или показать друзьям.')}
         </p>
         <div className="switch-row">
           <p>
-            <b>Демо</b>
-            Синтетическая игра, ничего не отправляется
+            <b>{t('Демо')}</b>
+            {t('Синтетическая игра, ничего не отправляется')}
           </p>
           <button
             className={'switch ' + (boot.settings.demo ? 'on' : '')}
             onClick={() => onPatch({ demo: !boot.settings.demo })}
-            aria-label="Демо-режим"
+            aria-label={t('Демо-режим')}
           />
         </div>
       </div>
 
-      <div className="set-group">аккаунт</div>
+      <div className="set-group">{t('аккаунт')}</div>
       <div className="card set-card">
         <div className="set-title">
-          Аккаунт osu!
-          <span className={'badge ' + (apiOk ? 'ok' : 'warn')}>{apiOk ? 'подключён' : 'нет данных'}</span>
+          {t('Аккаунт osu!')}
+          <span className={'badge ' + (apiOk ? 'ok' : 'warn')}>{apiOk ? t('подключён') : t('нет данных')}</span>
         </div>
         <p className="set-desc">
-          Ник нужен, чтобы тянуть профиль, топ-плеи и статистику. Ключи можно вставить здесь или положить в <b>.env</b>{' '}
-          рядом с прогой. Без ключей всё равно работают лайв, кривая навыка и подбор карт — только по локальным данным.
+          {t('Ник нужен, чтобы тянуть профиль, топ-плеи и статистику. Ключи можно вставить здесь или положить в')}{' '}
+          <b>.env</b>{' '}
+          {t(
+            'рядом с прогой. Без ключей всё равно работают лайв, кривая навыка и подбор карт — только по локальным данным.',
+          )}
         </p>
 
         <div className="field">
-          <label>ник</label>
+          <label>{t('ник')}</label>
           <div style={{ display: 'flex', gap: 8 }}>
             <input
               className="input"
@@ -215,7 +224,7 @@ export function SettingsView({ boot, onPatch, onScan, onRefresh, accent }: Props
                 else onRefresh();
               }}
             >
-              сохранить
+              {t('сохранить')}
             </button>
           </div>
         </div>
@@ -225,7 +234,7 @@ export function SettingsView({ boot, onPatch, onScan, onRefresh, accent }: Props
           <input
             className="input"
             value={clientId}
-            placeholder={boot.api.status.configured ? 'ключи уже заданы' : 'число из osu! OAuth'}
+            placeholder={boot.api.status.configured ? t('ключи уже заданы') : t('число из osu! OAuth')}
             onChange={(event) => setClientId(event.target.value.trim())}
             spellCheck={false}
           />
@@ -238,15 +247,16 @@ export function SettingsView({ boot, onPatch, onScan, onRefresh, accent }: Props
             type="password"
             value={clientSecret}
             placeholder={
-              boot.api.status.configured ? '•••••••• — оставь пустым, чтобы не менять' : 'секрет из osu! OAuth'
+              boot.api.status.configured ? t('•••••••• — оставь пустым, чтобы не менять') : t('секрет из osu! OAuth')
             }
             onChange={(event) => setClientSecret(event.target.value.trim())}
             spellCheck={false}
             autoComplete="off"
           />
           <span className="field-hint">
-            хранятся только на этом компьютере, в settings.json. Создай приложение по ссылке ниже, Callback URL оставь
-            пустым, скопируй ID и секрет сюда. Наружу уходят лишь запросы к osu! API
+            {t(
+              'хранятся только на этом компьютере, в settings.json. Создай приложение по ссылке ниже: Callback URL можно оставить пустым, если форма требует — http://localhost. Скопируй ID и секрет сюда. Наружу уходят лишь запросы к osu! API',
+            )}
           </span>
         </div>
 
@@ -262,23 +272,23 @@ export function SettingsView({ boot, onPatch, onScan, onRefresh, accent }: Props
               onRefresh();
             }}
           >
-            сохранить ключи
+            {t('сохранить ключи')}
           </button>
           <button
             className="btn ghost"
             onClick={() => bridge.openExternal('https://osu.ppy.sh/home/account/edit#new-oauth-application')}
           >
-            <IconExternal /> где взять ключи
+            <IconExternal /> {t('где взять ключи')}
           </button>
         </div>
 
         <div>
           <div className="kv">
-            <span>статус</span>
-            <b>{boot.api.status.error ? boot.api.status.error : apiOk ? 'ок' : 'не настроено'}</b>
+            <span>{t('статус')}</span>
+            <b>{boot.api.status.error ? boot.api.status.error : apiOk ? t('ок') : t('не настроено')}</b>
           </div>
           <div className="kv">
-            <span>последнее обновление</span>
+            <span>{t('последнее обновление')}</span>
             <b>
               {boot.api.status.fetchedAt
                 ? new Date(boot.api.status.fetchedAt).toLocaleTimeString('ru-RU', {
@@ -289,45 +299,45 @@ export function SettingsView({ boot, onPatch, onScan, onRefresh, accent }: Props
             </b>
           </div>
           <div className="kv">
-            <span>топ-плеев</span>
+            <span>{t('топ-плеев')}</span>
             <b>{fmtInt(boot.api.best.length)}</b>
           </div>
         </div>
 
         <div className="actions" style={{ justifyContent: 'flex-start' }}>
           <button className="btn ghost" onClick={onRefresh}>
-            <IconRefresh /> обновить API
+            <IconRefresh /> {t('обновить API')}
           </button>
         </div>
       </div>
 
-      <div className="set-group">данные</div>
+      <div className="set-group">{t('данные')}</div>
       <div className="card set-card">
         <div className="set-title">
-          Локальные данные
-          <span className={'badge ' + (scan?.ok ? 'ok' : 'warn')}>{scan?.ok ? 'прочитано' : 'ошибка'}</span>
+          {t('Локальные данные')}
+          <span className={'badge ' + (scan?.ok ? 'ok' : 'warn')}>{scan?.ok ? t('прочитано') : t('ошибка')}</span>
         </div>
         <p className="set-desc">
-          Карты и все локальные скоры берутся прямо из папки osu!, без интернета. Это база для кривой навыка.
+          {t('Карты и все локальные скоры берутся прямо из папки osu!, без интернета. Это база для кривой навыка.')}
         </p>
 
         <div>
           <div className="kv">
-            <span>карт в базе</span>
+            <span>{t('карт в базе')}</span>
             <b>{fmtInt(scan?.mapsTotal)}</b>
           </div>
           <div className="kv">
-            <span>сыграно скоров</span>
+            <span>{t('сыграно скоров')}</span>
             <b>{fmtInt(scan?.playsTotal)}</b>
           </div>
           <div className="kv">
-            <span>уникальных карт</span>
+            <span>{t('уникальных карт')}</span>
             <b>{fmtInt(scan?.uniqueMaps)}</b>
           </div>
         </div>
 
         <div className="field">
-          <label>папка osu!</label>
+          <label>{t('папка osu!')}</label>
           <input
             className="input"
             value={osuDir}
@@ -341,60 +351,102 @@ export function SettingsView({ boot, onPatch, onScan, onRefresh, accent }: Props
             }}
           />
           <span className="field-hint">
-            пусто = автоопределение. Меняй, только если osu! установлен в нестандартное место
+            {t('пусто = автоопределение. Меняй, только если osu! установлен в нестандартное место')}
           </span>
         </div>
         <div className="field">
-          <label>данные проги</label>
+          <label>{t('данные проги')}</label>
           <div className="path">{boot.paths.dataDir}</div>
         </div>
 
         <div className="actions" style={{ justifyContent: 'flex-start' }}>
           <button className="btn" onClick={onScan}>
-            <IconRefresh /> пересканировать
+            <IconRefresh /> {t('пересканировать')}
           </button>
           <button
             className="btn ghost"
             onClick={() => {
               setDataNote('');
               void bridge.exportProfile().then((result) => {
-                if (result.ok) setDataNote(`Профиль и диагностика сохранены: ${result.path}`);
-                else if (!result.cancelled) setDataNote(`Экспорт не вышло: ${result.error || 'ошибка'}.`);
+                if (result.ok) setDataNote(t('Профиль и диагностика сохранены: {path}', { path: result.path ?? '' }));
+                else if (!result.cancelled)
+                  setDataNote(t('Экспорт не вышло: {error}.', { error: result.error || t('ошибка') }));
               });
             }}
           >
-            экспорт профиля
+            {t('экспорт профиля')}
           </button>
           <button
             className="btn ghost"
             onClick={() => {
               setDataNote('');
               void bridge.importProfile().then((result) => {
-                if (result.ok) setDataNote('Профиль загружен. Секрет osu! API остался твоим.');
-                else if (!result.cancelled) setDataNote(`Импорт не вышло: ${result.error || 'ошибка'}.`);
+                if (result.ok) setDataNote(t('Профиль загружен. Секрет osu! API остался твоим.'));
+                else if (!result.cancelled)
+                  setDataNote(t('Импорт не вышло: {error}.', { error: result.error || t('ошибка') }));
               });
             }}
           >
-            импорт профиля
+            {t('импорт профиля')}
+          </button>
+          <button
+            className="btn ghost"
+            onClick={() => {
+              void bridge.openExternal(reportUrl(boot));
+              setDataNote(t('Открыл GitHub. Проверь текст и нажми «Submit» уже там: сама прога ничего не отправляет.'));
+            }}
+          >
+            {t('сообщить о проблеме')}
           </button>
         </div>
         {dataNote && <p className="note">{dataNote}</p>}
         <p className="note">
-          Файл содержит настройки, сканы и забеги. Ничего не отправляется само: это ручной бэкап и диагностика для
-          баг-репорта.
+          {t(
+            'Файл содержит настройки, сканы и забеги. Ничего не отправляется само: это ручной бэкап и диагностика для баг-репорта. Кнопка «сообщить о проблеме» кладёт в issue только версию, платформу, счётчики базы, тему и язык; ника, путей и ключей там нет.',
+          )}
         </p>
-        {scan?.error && <p className="note">Ошибка: {scan.error}</p>}
+        {scan?.error && <p className="note">{t('Ошибка: {error}', { error: scan.error })}</p>}
       </div>
 
-      <div className="set-group">вид</div>
+      <div className="set-group">{t('вид')}</div>
+      <div className="card set-card">
+        <div className="set-title">{t('Язык')}</div>
+        <p className="set-desc">
+          {t('Интерфейс переключается сразу, выбор сохраняется. Названия карт, ники и пути не переводятся.')}
+        </p>
+        <div className="choice-row">
+          {(
+            [
+              ['ru', 'Русский'],
+              ['en', 'English'],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              className={'choice' + (boot.settings.language === value ? ' on' : '')}
+              onClick={() => {
+                setLang(value);
+                void onPatch({ language: value, languageChosen: true });
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="card set-card">
         <div className="set-title">
-          Оформление
-          <span className="badge">{THEMES.find((t) => t.key === boot.settings.theme)?.label ?? 'обложка'}</span>
+          {t('Оформление')}
+          <span className="badge">
+            {t(THEMES.find((item) => item.key === boot.settings.theme)?.label ?? 'обложка')}
+          </span>
         </div>
         <p className="set-desc">
-          Акцентный цвет интерфейса. <b>Обложка</b> подстраивается под текущую карту в лайве, остальные держат выбранную
-          пару цветов постоянно. Тема применяется мгновенно, по всей проге.
+          {t('Акцентный цвет интерфейса.')} <b>{t('Обложка')}</b>{' '}
+          {t(
+            'подстраивается под текущую карту в лайве, остальные держат выбранную пару цветов постоянно. Тема применяется мгновенно, по всей проге.',
+          )}
         </p>
         <div className="theme-grid">
           {THEMES.map((item) => {
@@ -404,14 +456,14 @@ export function SettingsView({ boot, onPatch, onScan, onRefresh, accent }: Props
                 key={item.key}
                 className={'theme-pick' + (on ? ' on' : '')}
                 onClick={() => onPatch({ theme: item.key })}
-                title={item.hint}
+                title={t(item.hint)}
               >
                 <span
                   className="theme-swatch"
                   style={{ background: `linear-gradient(135deg, ${item.pink}, ${item.violet})` }}
                 />
-                <b>{item.label}</b>
-                <span className="theme-hint">{item.hint}</span>
+                <b>{t(item.label)}</b>
+                <span className="theme-hint">{t(item.hint)}</span>
               </button>
             );
           })}
@@ -439,31 +491,35 @@ export function SettingsView({ boot, onPatch, onScan, onRefresh, accent }: Props
 
       <div className="card set-card">
         <div className="set-title">
-          Оверлей поверх osu!
+          {t('Оверлей поверх osu!')}
           <span className={'badge ' + (boot.settings.overlay ? 'ok' : '')}>
-            {boot.settings.overlay ? 'включён' : 'выключен'}
+            {boot.settings.overlay ? t('включён') : t('выключен')}
           </span>
         </div>
         <p className="set-desc">
-          Маленькая панель с точностью, комбо, pp и прогрессом поверх игры. Один монитор — не проблема: панель висит в
-          углу того же экрана. Важен только режим osu!: <b>borderless</b> или оконный. Эксклюзивный фуллскрин Windows
-          перекрывает всё, и обойти это без вмешательства в игру нельзя.
+          {t(
+            'Маленькая панель с точностью, комбо, pp и прогрессом поверх игры. Один монитор — не проблема: панель висит в углу того же экрана. Важен только режим osu!:',
+          )}{' '}
+          <b>borderless</b>{' '}
+          {t(
+            'или оконный. Эксклюзивный фуллскрин Windows перекрывает всё, и обойти это без вмешательства в игру нельзя.',
+          )}
         </p>
 
         <div className="switch-row">
           <p>
-            <b>Показывать оверлей</b>
-            Отдельное прозрачное окно, клики проходят сквозь него
+            <b>{t('Показывать оверлей')}</b>
+            {t('Отдельное прозрачное окно, клики проходят сквозь него')}
           </p>
           <button
             className={'switch ' + (boot.settings.overlay ? 'on' : '')}
             onClick={() => onPatch({ overlay: !boot.settings.overlay })}
-            aria-label="Оверлей"
+            aria-label={t('Оверлей')}
           />
         </div>
 
         <div className="field">
-          <label>положение</label>
+          <label>{t('положение')}</label>
           <div className="choice-row">
             {(
               [
@@ -478,75 +534,78 @@ export function SettingsView({ boot, onPatch, onScan, onRefresh, accent }: Props
                 className={'choice' + (boot.settings.overlayPos === value ? ' on' : '')}
                 onClick={() => onPatch({ overlayPos: value })}
               >
-                {label}
+                {t(label)}
               </button>
             ))}
           </div>
         </div>
 
         <div className="borderless-help">
-          <b>как включить borderless в osu!</b>
+          <b>{t('как включить borderless в osu!')}</b>
           <ol>
             <li>Options → Graphics → Display mode</li>
-            <li>выбери Borderless</li>
-            <li>разрешение поставь как у монитора</li>
+            <li>{t('выбери Borderless')}</li>
+            <li>{t('разрешение поставь как у монитора')}</li>
           </ol>
-          <p>После этого панель будет видна поверх игры. Эксклюзивный фуллскрин она не пробьёт.</p>
+          <p>{t('После этого панель будет видна поверх игры. Эксклюзивный фуллскрин она не пробьёт.')}</p>
         </div>
       </div>
 
       <div className="card set-card">
-        <div className="set-title">Настройка под себя</div>
+        <div className="set-title">{t('Настройка под себя')}</div>
         <p className="set-desc">
-          Эти ответы задаются один раз при первом запуске и влияют на план, подсказки и подбор карт. Меняются вручную,
-          если что-то поменялось в жизни.
+          {t(
+            'Эти ответы задаются один раз при первом запуске и влияют на план, подсказки и подбор карт. Меняются вручную, если что-то поменялось в жизни.',
+          )}
         </p>
         <div className="kv">
-          <span>устройство</span>
-          <b>{DEVICE_LABEL[boot.settings.device]}</b>
+          <span>{t('устройство')}</span>
+          <b>{t(DEVICE_LABEL[boot.settings.device])}</b>
         </div>
         <div className="kv">
-          <span>техника</span>
-          <b>{TAP_LABEL[boot.settings.tapping]}</b>
+          <span>{t('техника')}</span>
+          <b>{t(TAP_LABEL[boot.settings.tapping])}</b>
         </div>
         <div className="kv">
-          <span>цель</span>
-          <b>{GOAL_LABEL[boot.settings.goal]}</b>
+          <span>{t('цель')}</span>
+          <b>{t(GOAL_LABEL[boot.settings.goal])}</b>
         </div>
         <div className="kv">
-          <span>стиль</span>
-          <b>{STYLE_LABEL[boot.settings.style]}</b>
+          <span>{t('стиль')}</span>
+          <b>{t(STYLE_LABEL[boot.settings.style])}</b>
         </div>
         <div className="kv">
-          <span>моды</span>
-          <b>{MOD_LABEL[boot.settings.modPref]}</b>
+          <span>{t('моды')}</span>
+          <b>{t(MOD_LABEL[boot.settings.modPref])}</b>
         </div>
         <div className="kv">
-          <span>в день</span>
-          <b>{boot.settings.dailyMinutes} мин</b>
+          <span>{t('в день')}</span>
+          <b>{t('{n} мин', { n: boot.settings.dailyMinutes })}</b>
         </div>
         {boot.settings.music && (
           <div className="kv">
-            <span>музыка</span>
+            <span>{t('музыка')}</span>
             <b>{boot.settings.music}</b>
           </div>
         )}
       </div>
 
-      <div className="set-group">программа</div>
+      <div className="set-group">{t('программа')}</div>
       <div className="card set-card">
-        <div className="set-title">обновления</div>
+        <div className="set-title">{t('обновления')}</div>
         <UpdateRow />
       </div>
 
       <div className="card set-card">
-        <div className="set-title">О проге</div>
+        <div className="set-title">{t('О проге')}</div>
         <p className="set-desc">
-          osu! coach {boot.version}. Локальные данные читаются из osu!.db и scores.db, живые — из tosu, профиль — из
-          osu! API v2. Ничего не пишет в игру и не отправляет на сервер, кроме запросов к официальному API.
+          {t(
+            'osu! coach {version}. Локальные данные читаются из osu!.db и scores.db, живые — из tosu, профиль — из osu! API v2. Ничего не пишет в игру и не отправляет на сервер, кроме запросов к официальному API.',
+            { version: boot.version },
+          )}
         </p>
         <p className="note">
-          Совет: играй в borderless, если хочешь держать окно рядом. Эксклюзивный фуллскрин перекрывает всё.
+          {t('Совет: играй в borderless, если хочешь держать окно рядом. Эксклюзивный фуллскрин перекрывает всё.')}
         </p>
       </div>
     </div>

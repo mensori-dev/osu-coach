@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import type { ApiScore, Bootstrap, LivePayload, ScanResult, SegmentStat, SkillProfile } from '../types';
 import { fmtInt, fmtNum, fmtPlayTime, fmtRank, fmtTime } from '../utils';
+import { t, useLang, useT } from '../i18n';
 import { buildTips } from '../tips';
 import type { Tab } from './TitleBar';
 import { MomentumCard, StarLadder } from './Progress';
@@ -17,6 +18,7 @@ interface Props {
 }
 
 export function Dashboard({ boot, live, onRefresh, onTab }: Props) {
+  const t = useT();
   const scan = boot.scan;
   const profile = boot.api.profile;
   // tosu pushes the profile with every frame; the osu! API is cached for ten
@@ -30,7 +32,10 @@ export function Dashboard({ boot, live, onRefresh, onTab }: Props) {
   const accuracy = player?.accuracy ?? profile?.accuracy;
   const playCount = player?.playCount ?? profile?.playCount ?? scan?.playsTotal;
 
-  const tips = useMemo(() => buildTips(boot), [boot]);
+  const lang = useLang();
+  // The language is not used inside; it only rebuilds translated text.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const tips = useMemo(() => buildTips(boot), [boot, lang]);
   const [tipIndex, setTipIndex] = useState(0);
   const tip = tips[tipIndex % tips.length];
 
@@ -42,16 +47,16 @@ export function Dashboard({ boot, live, onRefresh, onTab }: Props) {
           <div className="hero-name">{name}</div>
           <div className="hero-sub">
             {profile?.country && <span>{profile.country}</span>}
-            <span>уровень {profile?.level ?? '—'}</span>
-            <span>{fmtInt(playCount)} игр</span>
-            <span>{fmtPlayTime(profile?.playTime ?? 0)} в игре</span>
+            <span>{t('уровень {level}', { level: profile?.level ?? '—' })}</span>
+            <span>{t('{count} игр', { count: fmtInt(playCount) })}</span>
+            <span>{t('{time} в игре', { time: fmtPlayTime(profile?.playTime ?? 0) })}</span>
           </div>
         </div>
         <div className="hero-stats">
-          <Stat label="ранг" value={fmtRank(rank)} />
+          <Stat label={t('ранг')} value={fmtRank(rank)} />
           <Stat label="pp" value={pp != null ? fmtNum(pp, 0) : '—'} />
-          <Stat label="точность" value={accuracy != null ? fmtNum(accuracy, 1) + '%' : '—'} />
-          <Stat label="ср. точность" value={scan?.ok ? fmtNum(scan.avgAcc, 1) + '%' : '—'} />
+          <Stat label={t('точность')} value={accuracy != null ? fmtNum(accuracy, 1) + '%' : '—'} />
+          <Stat label={t('ср. точность')} value={scan?.ok ? fmtNum(scan.avgAcc, 1) + '%' : '—'} />
         </div>
       </div>
 
@@ -64,15 +69,15 @@ export function Dashboard({ boot, live, onRefresh, onTab }: Props) {
           ) : (
             <div className="empty">
               {scan?.error
-                ? `Не удалось прочитать osu!.db: ${scan.error}`
-                : 'Нет данных. Запусти сканирование в настройках.'}
+                ? t('Не удалось прочитать osu!.db: {error}', { error: scan.error })
+                : t('Нет данных. Запусти сканирование в настройках.')}
             </div>
           )}
         </div>
 
         <div className="card insight">
           <div className="chart-head" style={{ marginBottom: 2 }}>
-            <div className="card-title">что это значит</div>
+            <div className="card-title">{t('что это значит')}</div>
           </div>
           <InsightList boot={boot} />
         </div>
@@ -87,17 +92,17 @@ export function Dashboard({ boot, live, onRefresh, onTab }: Props) {
       <div className="card plays">
         <div className="plays-head">
           <div>
-            <div className="card-title">лучшие плеи</div>
+            <div className="card-title">{t('лучшие плеи')}</div>
             <div className="tiny" style={{ marginTop: 3 }}>
               {boot.api.status.error
                 ? 'osu! API: ' + boot.api.status.error
                 : boot.api.best.length
-                  ? 'по данным osu! API'
-                  : 'пока пусто'}
+                  ? t('по данным osu! API')
+                  : t('пока пусто')}
             </div>
           </div>
           <button className="btn ghost" style={{ padding: '7px 12px' }} onClick={onRefresh}>
-            <IconRefresh size={13} /> обновить
+            <IconRefresh size={13} /> {t('обновить')}
           </button>
         </div>
 
@@ -108,7 +113,7 @@ export function Dashboard({ boot, live, onRefresh, onTab }: Props) {
             ))}
           </div>
         ) : (
-          <div className="empty">Нет данных API. Проверь ключи и ник в настройках, потом нажми обновить.</div>
+          <div className="empty">{t('Нет данных API. Проверь ключи и ник в настройках, потом нажми обновить.')}</div>
         )}
       </div>
     </div>
@@ -116,13 +121,14 @@ export function Dashboard({ boot, live, onRefresh, onTab }: Props) {
 }
 
 function InsightList({ boot }: { boot: Bootstrap }) {
+  const t = useT();
   const scan = boot.scan;
   const items: { icon: ReactNode; text: ReactNode }[] = [];
 
   if (!scan?.ok) {
     items.push({
       icon: <IconTarget size={14} />,
-      text: <>Локальные данные не прочитаны. Проверь путь к osu! в настройках.</>,
+      text: <>{t('Локальные данные не прочитаны. Проверь путь к osu! в настройках.')}</>,
     });
   } else {
     if (scan.comfortStar != null) {
@@ -130,8 +136,9 @@ function InsightList({ boot }: { boot: Bootstrap }) {
         icon: <IconTarget size={14} />,
         text: (
           <>
-            До <b>{fmtNum(scan.comfortStar, 1)}★</b> типичная точность держится на{' '}
-            <b>{fmtNum(scan.comfortAcc ?? 0, 1)}%</b>. Это твой текущий потолок.
+            {t('До')} <b>{fmtNum(scan.comfortStar, 1)}★</b> {t('типичная точность держится на')}{' '}
+            <b>{fmtNum(scan.comfortAcc ?? 0, 1)}%</b>
+            {t('. Это твой текущий потолок.')}
           </>
         ),
       });
@@ -142,8 +149,8 @@ function InsightList({ boot }: { boot: Bootstrap }) {
         icon: <IconChart size={14} />,
         text: (
           <>
-            На <b>{fmtNum(scan.hardStar, 1)}★</b> медиана падает до <b>{fmtNum(scan.hardAcc ?? 0, 1)}%</b>. Вот где
-            уходят pp.
+            {t('На')} <b>{fmtNum(scan.hardStar, 1)}★</b> {t('медиана падает до')} <b>{fmtNum(scan.hardAcc ?? 0, 1)}%</b>
+            {t('. Вот где уходят pp.')}
           </>
         ),
       });
@@ -154,8 +161,10 @@ function InsightList({ boot }: { boot: Bootstrap }) {
         icon: <IconSpark size={14} />,
         text: (
           <>
-            <b>{fmtInt(scan.playsAboveHard)}</b> из <b>{fmtInt(scan.playsWithStars)}</b> плеев — на{' '}
-            {fmtNum(scan.hardStar, 1)}★ и выше. Выше потолка ты играешь чаще, чем внутри него.
+            <b>{fmtInt(scan.playsAboveHard)}</b> {t('из')} <b>{fmtInt(scan.playsWithStars)}</b>{' '}
+            {t('плеев — на {stars}★ и выше. Выше потолка ты играешь чаще, чем внутри него.', {
+              stars: fmtNum(scan.hardStar, 1),
+            })}
           </>
         ),
       });
@@ -166,14 +175,13 @@ function InsightList({ boot }: { boot: Bootstrap }) {
       icon: <IconRefresh size={14} />,
       text: (
         <>
-          Средняя точность по всем скорам: <b>{fmtNum(scan.avgAcc, 1)}%</b>.
+          {t('Средняя точность по всем скорам:')} <b>{fmtNum(scan.avgAcc, 1)}%</b>
           {gap > 0 ? (
             <>
-              {' '}
-              До 95% не хватает <b>{fmtNum(gap, 1)} п.п.</b>
+              {t('. До 95% не хватает')} <b>{t('{gap} п.п.', { gap: fmtNum(gap, 1) })}</b>
             </>
           ) : (
-            ' Это уже хорошо.'
+            t('. Это уже хорошо.')
           )}
         </>
       ),
@@ -219,25 +227,30 @@ function PlayRow({ score, index }: { score: ApiScore; index: number }) {
 
 function skillAxes(s: SkillProfile) {
   return [
-    { key: 'accuracy', label: 'точность', value: s.accuracy, note: `медиана по ${fmtInt(s.n)} плеям` },
+    { key: 'accuracy', label: t('точность'), value: s.accuracy, note: t('медиана по {n} плеям', { n: fmtInt(s.n) }) },
     {
       key: 'speed',
-      label: 'скорость',
+      label: t('скорость'),
       value: s.speed ?? s.accuracy,
-      note: `от ${Math.round(s.speedCut)} BPM · ${fmtInt(s.speedN)} плеев`,
+      note: t('от {bpm} BPM · {n} плеев', { bpm: Math.round(s.speedCut), n: fmtInt(s.speedN) }),
     },
     {
       key: 'stamina',
-      label: 'выносливость',
+      label: t('выносливость'),
       value: s.stamina ?? s.accuracy,
-      note: `длиннее ${fmtTime(s.staminaCut * 1000)} · ${fmtInt(s.staminaN)} плеев`,
+      note: t('длиннее {time} · {n} плеев', { time: fmtTime(s.staminaCut * 1000), n: fmtInt(s.staminaN) }),
     },
-    { key: 'combo', label: 'комбо', value: s.combo, note: `${fmtNum(s.missRate, 1)}% нот в мисс` },
+    {
+      key: 'combo',
+      label: t('комбо'),
+      value: s.combo,
+      note: t('{miss}% нот в мисс', { miss: fmtNum(s.missRate, 1) }),
+    },
     {
       key: 'consistency',
-      label: 'стабильность',
+      label: t('стабильность'),
       value: s.consistency,
-      note: `разрыв лучший/медиана ${fmtNum(s.gap, 1)} п.п.`,
+      note: t('разрыв лучший/медиана {gap} п.п.', { gap: fmtNum(s.gap, 1) }),
     },
   ];
 }
@@ -339,35 +352,38 @@ function buildSignals(scan: ScanResult): { strengths: Signal[]; weaknesses: Sign
     add({ key, title, detail: describe(st), delta: st.delta, neutral: Math.abs(st.delta) < 1.2 });
   };
 
-  seg(
-    'ar',
-    `чтение AR ${scan.segments?.ar?.cut ?? ''}+`,
-    (st) => `${fmtNum(st.high!, 1)}% против ${fmtNum(st.low!, 1)}% на низком AR`,
+  seg('ar', t('чтение AR {cut}+', { cut: scan.segments?.ar?.cut ?? '' }), (st) =>
+    t('{high}% против {low}% на низком AR', { high: fmtNum(st.high!, 1), low: fmtNum(st.low!, 1) }),
   );
-  seg(
-    'cs',
-    `мелкие круги CS ${scan.segments?.cs?.cut ?? ''}+`,
-    (st) => `${fmtNum(st.high!, 1)}% против ${fmtNum(st.low!, 1)}% на крупных`,
+  seg('cs', t('мелкие круги CS {cut}+', { cut: scan.segments?.cs?.cut ?? '' }), (st) =>
+    t('{high}% против {low}% на крупных', { high: fmtNum(st.high!, 1), low: fmtNum(st.low!, 1) }),
   );
-  seg(
-    'bpm',
-    `высокий BPM`,
-    (st) => `${fmtNum(st.high!, 1)}% на ${Math.round(st.cut)}+ BPM, ${fmtNum(st.low!, 1)}% на остальных`,
+  seg('bpm', t('высокий BPM'), (st) =>
+    t('{high}% на {bpm}+ BPM, {low}% на остальных', {
+      high: fmtNum(st.high!, 1),
+      bpm: Math.round(st.cut),
+      low: fmtNum(st.low!, 1),
+    }),
   );
-  seg('drain', `выносливость`, (st) => `${fmtNum(st.high!, 1)}% на картах длиннее ${fmtTime(st.cut * 1000)}`);
+  seg('drain', t('выносливость'), (st) =>
+    t('{high}% на картах длиннее {time}', { high: fmtNum(st.high!, 1), time: fmtTime(st.cut * 1000) }),
+  );
 
   add({
     key: 'combo',
-    title: 'комбо',
-    detail: `${fmtNum(100 - s.zeroMiss, 0)}% плеев с миссами · ${fmtNum(s.missRate, 1)}% нот мимо`,
+    title: t('комбо'),
+    detail: t('{a}% плеев с миссами · {b}% нот мимо', {
+      a: fmtNum(100 - s.zeroMiss, 0),
+      b: fmtNum(s.missRate, 1),
+    }),
     delta: (s.zeroMiss - 30) / 5,
     neutral: false,
   });
 
   add({
     key: 'consistency',
-    title: 'стабильность',
-    detail: `разрыв лучший/медиана ${fmtNum(s.gap, 1)} п.п.`,
+    title: t('стабильность'),
+    detail: t('разрыв лучший/медиана {gap} п.п.', { gap: fmtNum(s.gap, 1) }),
     delta: 5 - s.gap,
     neutral: false,
   });
@@ -378,6 +394,7 @@ function buildSignals(scan: ScanResult): { strengths: Signal[]; weaknesses: Sign
 }
 
 function SkillProfileCard({ scan }: { scan: ScanResult }) {
+  const t = useT();
   const axes = skillAxes(scan.skills);
   const ranked = [...axes].sort((a, b) => b.value - a.value);
   const best = ranked[0];
@@ -388,17 +405,17 @@ function SkillProfileCard({ scan }: { scan: ScanResult }) {
     <div className="card profile-card">
       <div className="profile-head">
         <div>
-          <div className="card-title">профиль навыков</div>
+          <div className="card-title">{t('профиль навыков')}</div>
           <div className="tiny" style={{ marginTop: 3 }}>
-            без ИИ: медианы, разрывы и доля миссов по твоим локальным скорам
+            {t('без ИИ: медианы, разрывы и доля миссов по твоим локальным скорам')}
           </div>
         </div>
         <div className="profile-chips">
           <span className="verdict ok">
-            сильно · {best.label} <b>{fmtNum(best.value, 0)}</b>
+            {t('сильно · {label}', { label: best.label })} <b>{fmtNum(best.value, 0)}</b>
           </span>
           <span className="verdict warn">
-            слабо · {worst.label} <b>{fmtNum(worst.value, 0)}</b>
+            {t('слабо · {label}', { label: worst.label })} <b>{fmtNum(worst.value, 0)}</b>
           </span>
         </div>
       </div>
@@ -424,7 +441,7 @@ function SkillProfileCard({ scan }: { scan: ScanResult }) {
 
       <div className="signal-grid">
         <div className="signal-col">
-          <div className="signal-head good">сильные стороны</div>
+          <div className="signal-head good">{t('сильные стороны')}</div>
           {strengths.map((signal) => (
             <div className="signal-item" key={signal.key}>
               <span className="signal-dot" />
@@ -433,14 +450,14 @@ function SkillProfileCard({ scan }: { scan: ScanResult }) {
                 <span>{signal.detail}</span>
               </div>
               <em className={signal.neutral ? 'flat' : 'up'}>
-                {signal.neutral ? 'ровно' : `${signal.delta > 0 ? '+' : ''}${fmtNum(signal.delta, 1)}`}
+                {signal.neutral ? t('ровно') : `${signal.delta > 0 ? '+' : ''}${fmtNum(signal.delta, 1)}`}
               </em>
             </div>
           ))}
         </div>
 
         <div className="signal-col">
-          <div className="signal-head bad">слабые стороны</div>
+          <div className="signal-head bad">{t('слабые стороны')}</div>
           {weaknesses.length ? (
             weaknesses.map((signal) => (
               <div className="signal-item" key={signal.key}>
@@ -459,8 +476,8 @@ function SkillProfileCard({ scan }: { scan: ScanResult }) {
             <div className="signal-item">
               <span className="signal-dot" />
               <div>
-                <b>явных провалов нет</b>
-                <span>ни один срез не проседает больше 1 п.п.</span>
+                <b>{t('явных провалов нет')}</b>
+                <span>{t('ни один срез не проседает больше 1 п.п.')}</span>
               </div>
             </div>
           )}
@@ -469,11 +486,15 @@ function SkillProfileCard({ scan }: { scan: ScanResult }) {
 
       <p className="note profile-note">
         {scan.hardStar != null
-          ? `На ${fmtNum(scan.hardStar, 1)}★ медиана ${fmtNum(scan.hardAcc ?? 0, 1)}%, а лучший плей — ${fmtNum(
-              scan.buckets.find((b) => Math.abs(b.star - scan.hardStar!) < 0.01)?.best ?? 0,
-              1,
-            )}%. Разрыв между «могу» и «делаю стабильно» и есть точка роста.`
-          : 'Держи 97%+ на комфортной сложности — и потолок поднимется сам.'}
+          ? t(
+              'На {stars}★ медиана {acc}%, а лучший плей — {best}%. Разрыв между «могу» и «делаю стабильно» и есть точка роста.',
+              {
+                stars: fmtNum(scan.hardStar, 1),
+                acc: fmtNum(scan.hardAcc ?? 0, 1),
+                best: fmtNum(scan.buckets.find((b) => Math.abs(b.star - scan.hardStar!) < 0.01)?.best ?? 0, 1),
+              },
+            )
+          : t('Держи 97%+ на комфортной сложности — и потолок поднимется сам.')}
       </p>
     </div>
   );

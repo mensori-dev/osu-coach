@@ -4,6 +4,7 @@ import type { CampaignAttempt, CampaignState, CampaignStage } from '../types';
 import { fmtNum, fmtSpan, plural } from '../utils';
 import { IconShare, IconSpark } from './Icons';
 import { shareResult } from '../share';
+import { useT } from '../i18n';
 
 interface Props {
   campaign: CampaignState;
@@ -29,6 +30,7 @@ interface Stat {
  * numbers: what the run actually was, not another card in the list.
  */
 export function Finale({ campaign, onClose }: Props) {
+  const t = useT();
   const [phase, setPhase] = useState(0);
   const [sharing, setSharing] = useState(false);
   const [shareNote, setShareNote] = useState('');
@@ -53,10 +55,14 @@ export function Finale({ campaign, onClose }: Props) {
     setShareNote('');
     const result = await shareResult(campaign);
     setSharing(false);
-    if (result.ok) setShareNote('Картинка в буфере — вставь в Discord или Telegram.');
+    if (result.ok) setShareNote(t('Картинка в буфере — вставь в Discord или Telegram.'));
     else {
       setShareImage(result.image ?? '');
-      setShareNote(`Не получилось положить в буфер${result.error ? `: ${result.error}` : ''} — скачай файл ниже.`);
+      setShareNote(
+        result.error
+          ? t('Не получилось положить в буфер: {error} — скачай файл ниже.', { error: result.error })
+          : t('Не получилось положить в буфер — скачай файл ниже.'),
+      );
     }
   }
 
@@ -90,44 +96,53 @@ export function Finale({ campaign, onClose }: Props) {
     const last = times.length ? Math.max(...times) : 0;
     const span = first ? Math.max(0, last - first) : 0;
 
-    const growth: Stat =
-      delta >= 0.3
-        ? {
-            label: 'прибавка',
-            value: `${delta >= 0 ? '+' : ''}${fmtNum(delta, 1)} п.п.`,
-            note: 'первая → лучшая',
-          }
-        : {
-            label: 'чистых карт',
-            value: `${clean} из ${stages.length}`,
-            note: 'без единого промаха',
-          };
-
-    const stats: Stat[] = [
-      { label: 'средняя точность', value: `${fmtNum(avgAcc, 2)}%`, note: 'по лучшим попыткам' },
-      growth,
-      {
-        label: 'сильнейшая карта',
-        value: strong ? `${fmtNum(strong.best.acc, 2)}%` : '—',
-        note: strong ? strong.stage.map.title : '—',
-      },
-      { label: 'промахов', value: String(misses), note: misses === 0 ? 'ни одного за забег' : 'за весь забег' },
-      {
-        label: 'попыток',
-        value: String(attempts),
-        note: `${plural(attempts, 'заход', 'захода', 'заходов')} на ${stages.length} карт`,
-      },
-      {
-        label: 'времени',
-        value: fmtSpan(span),
-        note: span ? 'между первой и последней попыткой' : 'попыток пока не было',
-      },
-    ];
-
-    return { stages, rows, avgAcc, stats, attempts };
+    return { stages, rows, avgAcc, delta, clean, misses, attempts, span, strong };
   }, [campaign]);
 
-  const { stages, rows, stats, attempts } = data;
+  const { stages, rows, avgAcc, delta, clean, misses, attempts, span, strong } = data;
+
+  const growth: Stat =
+    delta >= 0.3
+      ? {
+          label: t('прибавка'),
+          value: t('{value} п.п.', { value: `${delta >= 0 ? '+' : ''}${fmtNum(delta, 1)}` }),
+          note: t('первая → лучшая'),
+        }
+      : {
+          label: t('чистых карт'),
+          value: t('{clean} из {total}', { clean, total: stages.length }),
+          note: t('без единого промаха'),
+        };
+
+  const stats: Stat[] = [
+    { label: t('средняя точность'), value: `${fmtNum(avgAcc, 2)}%`, note: t('по лучшим попыткам') },
+    growth,
+    {
+      label: t('сильнейшая карта'),
+      value: strong ? `${fmtNum(strong.best.acc, 2)}%` : '—',
+      note: strong ? strong.stage.map.title : '—',
+    },
+    {
+      label: t('промахов'),
+      value: String(misses),
+      note: misses === 0 ? t('ни одного за забег') : t('за весь забег'),
+    },
+    {
+      label: t('попыток'),
+      value: String(attempts),
+      note: t('{n} {word} на {maps} карт', {
+        n: attempts,
+        word: plural(attempts, 'заход', 'захода', 'заходов'),
+        maps: stages.length,
+      }),
+    },
+    {
+      label: t('времени'),
+      value: fmtSpan(span),
+      note: span ? t('между первой и последней попыткой') : t('попыток пока не было'),
+    },
+  ];
+
   const done = campaign.progress.done;
   const total = campaign.progress.total;
 
@@ -144,7 +159,7 @@ export function Finale({ campaign, onClose }: Props) {
         className="finale-box"
         role="dialog"
         aria-modal="true"
-        aria-label="итог забега"
+        aria-label={t('итог забега')}
         initial={{ opacity: 0, y: 26, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 12, scale: 0.98 }}
@@ -152,10 +167,14 @@ export function Finale({ campaign, onClose }: Props) {
       >
         <div className="finale-top">
           <span className="finale-kicker">
-            <IconSpark size={13} /> {done === total ? 'забег пройден' : 'итог забега'}
+            <IconSpark size={13} /> {done === total ? t('забег пройден') : t('итог забега')}
           </span>
           <span className="finale-sub">
-            {stages.length} карт · {attempts} {plural(attempts, 'заход', 'захода', 'заходов')}
+            {t('{maps} карт · {attempts} {word}', {
+              maps: stages.length,
+              attempts,
+              word: plural(attempts, 'заход', 'захода', 'заходов'),
+            })}
           </span>
         </div>
 
@@ -203,7 +222,7 @@ export function Finale({ campaign, onClose }: Props) {
               <i>/</i>
               {total}
             </motion.div>
-            <div className="finale-label">этапов закрыто</div>
+            <div className="finale-label">{t('этапов закрыто')}</div>
 
             <motion.div
               className="finale-stats"
@@ -229,17 +248,17 @@ export function Finale({ campaign, onClose }: Props) {
 
         <div className="finale-foot">
           <button className="btn ghost finale-share" onClick={() => void share()} disabled={sharing}>
-            <IconShare size={13} /> {sharing ? 'рисую карточку…' : 'поделиться'}
+            <IconShare size={13} /> {sharing ? t('рисую карточку…') : t('поделиться')}
           </button>
           <button className="btn primary" onClick={onClose}>
-            закрыть
+            {t('закрыть')}
           </button>
-          <span className="finale-hint">Esc — закрыть. Открыть снова можно в «Плане».</span>
+          <span className="finale-hint">{t('Esc — закрыть. Открыть снова можно в «Плане».')}</span>
         </div>
         {shareNote && <p className="finale-share-note">{shareNote}</p>}
         {shareImage && (
           <a className="finale-download" href={shareImage} download={`osu-coach-${campaign.createdAt}.png`}>
-            скачать PNG
+            {t('скачать PNG')}
           </a>
         )}
       </motion.div>

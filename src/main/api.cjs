@@ -1,6 +1,7 @@
 'use strict';
 
 const { readJson, writeJson } = require('./store.cjs');
+const { tr } = require('./text.cjs');
 
 const API = 'https://osu.ppy.sh';
 const TTL = 10 * 60 * 1000;
@@ -239,18 +240,23 @@ function tasteReasons(map, preferences, target, taste, wanted = null) {
   const artistName = String(map.artist || '').toLowerCase();
   const mapperName = String(map.mapper || '').toLowerCase();
 
-  if ((wanted?.likedArtists || []).includes(artistName)) reasons.push('ты отметил артиста');
-  if ((wanted?.likedMappers || []).includes(mapperName)) reasons.push('ты отметил маппера');
+  if ((wanted?.likedArtists || []).includes(artistName))
+    reasons.push(tr('ты отметил артиста', 'you liked this artist'));
+  if ((wanted?.likedMappers || []).includes(mapperName))
+    reasons.push(tr('ты отметил маппера', 'you liked this mapper'));
 
   const bpmMedian = preferences?.bpm?.median;
-  if (bpmMedian && Math.abs(map.bpm - bpmMedian) <= 12) reasons.push('тот же темп');
+  if (bpmMedian && Math.abs(map.bpm - bpmMedian) <= 12) reasons.push(tr('тот же темп', 'same tempo'));
   const lengthMedian = preferences?.length?.median;
-  if (lengthMedian && Math.abs(map.drainTime - lengthMedian) <= 30) reasons.push('такая же длина');
-  if (target && Math.abs(map.stars - target) <= 0.35) reasons.push('твой уровень');
+  if (lengthMedian && Math.abs(map.drainTime - lengthMedian) <= 30)
+    reasons.push(tr('такая же длина', 'similar length'));
+  if (target && Math.abs(map.stars - target) <= 0.35) reasons.push(tr('твой уровень', 'your level'));
 
   if (taste) {
-    if (taste.languages.includes('russian') && map.languageId === LANG_ID.russian) reasons.push('русский трек');
-    else if (taste.languages.includes('english') && map.languageId === LANG_ID.english) reasons.push('западный трек');
+    if (taste.languages.includes('russian') && map.languageId === LANG_ID.russian)
+      reasons.push(tr('русский трек', 'Russian track'));
+    else if (taste.languages.includes('english') && map.languageId === LANG_ID.english)
+      reasons.push(tr('западный трек', 'Western track'));
   }
 
   return reasons.slice(0, 3);
@@ -552,7 +558,7 @@ class OsuApi {
     const fallback = avoidJapanese
       ? pickFrom(anime, 6).map((map) => ({
           ...map,
-          why: ['не твой жанр', 'ближайшее из остального'],
+          why: [tr('не твой жанр', 'not your genre'), tr('ближайшее из остального', 'closest of the rest')],
         }))
       : [];
 

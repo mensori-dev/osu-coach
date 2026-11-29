@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import type { Bootstrap } from '../types';
 import { buildGreeting } from '../greetings';
+import { useT } from '../i18n';
 import { BrandMark } from './BrandMark';
 
 const DURATION = 3800;
@@ -12,6 +13,7 @@ const DURATION = 3800;
  * enough to read, short enough not to wait — and a click skips it right away.
  */
 export function Greeting({ boot, onClose }: { boot: Bootstrap; onClose: () => void }) {
+  const t = useT();
   const [greeting] = useState(() => buildGreeting(boot));
 
   useEffect(() => {
@@ -59,7 +61,7 @@ export function Greeting({ boot, onClose }: { boot: Bootstrap; onClose: () => vo
           transition={{ duration: DURATION / 1000, ease: 'linear' }}
         />
       </span>
-      <span className="greeting-hint">клик — сразу дальше</span>
+      <span className="greeting-hint">{t('клик — сразу дальше')}</span>
     </motion.div>
   );
 }

@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const { spawn, execFile } = require('node:child_process');
 const { loadEnv } = require('./env.cjs');
 const { readJson, writeJson } = require('./store.cjs');
+const { setLanguage, tr } = require('./text.cjs');
 const { scanStable, findBeatmapByHash } = require('./stable.cjs');
 const { OsuApi } = require('./api.cjs');
 const { upsertCollection } = require('./collections.cjs');
@@ -57,6 +58,8 @@ const defaults = {
   music: '',
   annoy: 'unknown',
   theme: 'cover',
+  language: 'ru',
+  languageChosen: false,
   overlay: false,
   overlayPos: 'tl',
   mapFilters: {
@@ -72,6 +75,7 @@ const defaults = {
 };
 
 let settings = { ...defaults, ...readJson(settingsFile, {}) };
+setLanguage(settings.language);
 let scan = readJson(scanFile, null);
 let profile = readJson(profileFile, { facts: [] });
 let tosuStatus = { connected: false, port: settings.tosuPort };
@@ -556,6 +560,15 @@ function publicSettings() {
 }
 
 function bootstrap() {
+  // The first launch follows the system language and remembers it once, so a
+  // later manual choice is never overridden. Done here, not in the renderer:
+  // the main process already owns the saved settings.
+  if (!settings.languageChosen) {
+    settings.language = String(app.getLocale()).toLowerCase().startsWith('ru') ? 'ru' : 'en';
+    settings.languageChosen = true;
+    setLanguage(settings.language);
+    saveSettings();
+  }
   return {
     settings: publicSettings(),
     live: lastPayload,
@@ -665,7 +678,7 @@ ipcMain.handle('campaign:state', () => viewCampaign(campaignStore.load()));
 ipcMain.handle('profile:export', async () => {
   try {
     const picked = await dialog.showSaveDialog(win, {
-      title: 'Экспорт профиля osu! coach',
+      title: tr('Экспорт профиля osu! coach', 'Export osu! coach profile'),
       defaultPath: 'osu-coach-profile.json',
       filters: [{ name: 'JSON', extensions: ['json'] }],
     });
@@ -689,7 +702,7 @@ ipcMain.handle('profile:export', async () => {
 ipcMain.handle('profile:import', async () => {
   try {
     const picked = await dialog.showOpenDialog(win, {
-      title: 'Импорт профиля osu! coach',
+      title: tr('Импорт профиля osu! coach', 'Import osu! coach profile'),
       filters: [{ name: 'JSON', extensions: ['json'] }],
       properties: ['openFile'],
     });
@@ -729,9 +742,15 @@ ipcMain.handle('profile:import', async () => {
 
 ipcMain.handle('collections:export', async (event, payload) => {
   if (await osuRunning()) {
-    return { ok: false, error: 'Закрой osu! полностью: при выходе он перезапишет коллекции.' };
+    return {
+      ok: false,
+      error: tr(
+        'Закрой osu! полностью: при выходе он перезапишет коллекции.',
+        'Close osu! completely: it overwrites collections when it exits.',
+      ),
+    };
   }
-  const name = String(payload?.name || 'osu! coach — забег').slice(0, 80);
+  const name = String(payload?.name || tr('osu! coach — забег', 'osu! coach — run')).slice(0, 80);
   // Runs built before 0.5.0 (or with the final map still downloading) carry no
   // md5 on the stage. Take it from a fresh scan by beatmap id instead of asking
   // the stage, and tell the user which maps really could not be included.
@@ -831,7 +850,7 @@ ipcMain.handle('replay:analyze', (event, filePath) => {
 
 ipcMain.handle('replay:pick', async () => {
   const picked = await dialog.showOpenDialog(win, {
-    title: 'Выбери реплей osu!',
+    title: tr('Выбери реплей osu!', 'Pick an osu! replay'),
     filters: [{ name: 'osu! replay', extensions: ['osr'] }],
     properties: ['openFile'],
   });
@@ -914,11 +933,11 @@ async function fetchOsz(id) {
       }
       const buf = Buffer.from(await res.arrayBuffer());
       if (buf.length < 10_000) {
-        last = `${mirror.name}: пустой файл`;
+        last = `${mirror.name}: ${tr('пустой файл', 'empty file')}`;
         continue;
       }
       if (buf[0] !== 0x50 || buf[1] !== 0x4b) {
-        last = `${mirror.name}: не архив`;
+        last = `${mirror.name}: ${tr('не архив', 'not an archive')}`;
         continue;
       }
       return { buf, mirror: mirror.name, disposition: res.headers.get('content-disposition') || '' };
@@ -926,7 +945,7 @@ async function fetchOsz(id) {
       last = `${mirror.name}: ${String(err.message || err).slice(0, 60)}`;
     }
   }
-  return { error: last || 'зеркала не ответили' };
+  return { error: last || tr('зеркала не ответили', 'no mirror answered') };
 }
 
 ipcMain.handle('maps:download', async (event, setId) => {
@@ -964,6 +983,7 @@ ipcMain.handle('maps:download', async (event, setId) => {
 ipcMain.handle('settings:set', (event, patch) => {
   const before = { ...settings };
   settings = { ...settings, ...patch };
+  if (patch?.language) setLanguage(settings.language);
   saveSettings();
 
   if (patch?.user && patch.user !== before.user) {
@@ -1153,10 +1173,17 @@ const OPEN_BUDGET_MS = 3600;
 ipcMain.handle('osu:open-map', async (event, payload) => {
   const id = Number(typeof payload === 'object' && payload !== null ? payload.id : payload);
   const title = typeof payload === 'object' && payload !== null ? String(payload.title || '') : '';
-  if (!Number.isInteger(id) || id <= 0) return { ok: false, error: 'некорректный id карты' };
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, error: tr('некорректный id карты', 'invalid beatmap id') };
 
   const exe = osuExePath();
-  if (!exe) return { ok: false, error: 'osu!.exe не найден — проверь папку игры в настройках' };
+  if (!exe)
+    return {
+      ok: false,
+      error: tr(
+        'osu!.exe не найден — проверь папку игры в настройках',
+        'osu!.exe not found: check the game folder in settings',
+      ),
+    };
 
   const deadline = Date.now() + OPEN_BUDGET_MS;
   const before = await tosuBeatmapId();
@@ -1277,7 +1304,7 @@ ipcMain.handle('tosu:launch', async () => {
 
 ipcMain.handle('tosu:pick', async () => {
   const picked = await dialog.showOpenDialog(win, {
-    title: 'Где лежит tosu.exe',
+    title: tr('Где лежит tosu.exe', 'Where tosu.exe lives'),
     properties: ['openFile'],
     filters: [{ name: 'tosu', extensions: ['exe'] }],
   });

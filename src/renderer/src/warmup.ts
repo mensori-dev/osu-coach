@@ -1,5 +1,6 @@
 import type { MapEntry, ScanResult } from './types';
 import { dayKey, stableHash } from './tips';
+import { t } from './i18n';
 
 export interface WarmupStep {
   key: 'warm' | 'shape' | 'push';
@@ -36,13 +37,13 @@ export function buildWarmup(scan: ScanResult | null, at = Date.now()): WarmupSte
 
   const steps: WarmupStep[] = [];
   const warm = pick(comfort - 0.6, comfort - 0.05, 'warm');
-  if (warm) steps.push({ key: 'warm', label: 'разогрев', hint: 'держи 97%+, тут важна чистота', map: warm });
+  if (warm) steps.push({ key: 'warm', label: t('разогрев'), hint: t('держи 97%+, тут важна чистота'), map: warm });
 
   const shape = pick(comfort - 0.05, comfort + 0.4, 'shape');
-  if (shape) steps.push({ key: 'shape', label: 'в форме', hint: 'ровно, без погони за рекордом', map: shape });
+  if (shape) steps.push({ key: 'shape', label: t('в форме'), hint: t('ровно, без погони за рекордом'), map: shape });
 
   const push = pick(comfort + 0.4, comfort + 1.1, 'push');
-  if (push) steps.push({ key: 'push', label: 'на выносливость', hint: 'точность можно отпустить', map: push });
+  if (push) steps.push({ key: 'push', label: t('на выносливость'), hint: t('точность можно отпустить'), map: push });
 
   return steps;
 }

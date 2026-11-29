@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Bootstrap, MapEntry, MapFilters, MapSearchResult, MapSuggestion, Settings } from '../types';
 import { bridge, useNow } from '../hooks';
+import { t, useT } from '../i18n';
 import { fmtInt, fmtNum, fmtTime, plural } from '../utils';
 import {
   IconArrowRight,
@@ -39,21 +40,22 @@ function similarity(map: MapEntry, seed: MapEntry): number {
 
 function matchReasons(map: MapEntry, seed: MapEntry): string[] {
   const out: string[] = [];
-  if (Math.abs(map.stars - seed.stars) <= 0.35) out.push(`та же сложность ${fmtNum(map.stars, 1)}★`);
-  if (Math.abs(map.bpm - seed.bpm) <= 12) out.push(`похожий темп ${Math.round(map.bpm)} BPM`);
-  if (map.mapper && map.mapper === seed.mapper) out.push('тот же маппер');
-  if (map.artist === seed.artist) out.push('тот же артист');
-  if (map.plays === 0) out.push('ещё не играл');
+  if (Math.abs(map.stars - seed.stars) <= 0.35)
+    out.push(t('та же сложность {stars}★', { stars: fmtNum(map.stars, 1) }));
+  if (Math.abs(map.bpm - seed.bpm) <= 12) out.push(t('похожий темп {bpm} BPM', { bpm: Math.round(map.bpm) }));
+  if (map.mapper && map.mapper === seed.mapper) out.push(t('тот же маппер'));
+  if (map.artist === seed.artist) out.push(t('тот же артист'));
+  if (map.plays === 0) out.push(t('ещё не играл'));
   return out.slice(0, 3);
 }
 
 function daysAgo(at: number, now: number): string {
   const days = Math.floor((now - at) / 86_400_000);
-  if (days <= 0) return 'сегодня';
-  if (days === 1) return 'вчера';
-  if (days < 7) return `${days} дн. назад`;
-  if (days < 30) return `${Math.floor(days / 7)} нед. назад`;
-  return `${Math.floor(days / 30)} мес. назад`;
+  if (days <= 0) return t('сегодня');
+  if (days === 1) return t('вчера');
+  if (days < 7) return t('{n} дн. назад', { n: days });
+  if (days < 30) return t('{n} нед. назад', { n: Math.floor(days / 7) });
+  return t('{n} мес. назад', { n: Math.floor(days / 30) });
 }
 
 // osu! genre and language ids, straight from the beatmapset payload.
@@ -81,7 +83,12 @@ const LANGUAGE_CHIPS = [
 ];
 
 function labelList(chips: { id: number; label: string }[], ids: number[]): string {
-  return ids.map((id) => chips.find((chip) => chip.id === id)?.label ?? String(id)).join(', ');
+  return ids
+    .map((id) => {
+      const label = chips.find((chip) => chip.id === id)?.label;
+      return label ? t(label) : String(id);
+    })
+    .join(', ');
 }
 
 const STAR_MODES = [
@@ -104,13 +111,13 @@ const EMPTY_FILTERS: MapFilters = {
 
 function statusChip(status: string): { text: string; tone: string } | null {
   const value = String(status || '').toLowerCase();
-  if (value === 'ranked' || value === 'approved') return { text: 'ранкед', tone: 'ok' };
-  if (value === 'qualified') return { text: 'квалифай', tone: 'mid' };
-  if (value === 'loved') return { text: 'лавд', tone: 'loved' };
-  if (value === 'pending') return { text: 'на модерации', tone: 'dim' };
-  if (value === 'wip') return { text: 'в работе', tone: 'dim' };
+  if (value === 'ranked' || value === 'approved') return { text: t('ранкед'), tone: 'ok' };
+  if (value === 'qualified') return { text: t('квалифай'), tone: 'mid' };
+  if (value === 'loved') return { text: t('лавд'), tone: 'loved' };
+  if (value === 'pending') return { text: t('на модерации'), tone: 'dim' };
+  if (value === 'wip') return { text: t('в работе'), tone: 'dim' };
   if (!value) return null;
-  return { text: 'не ранкед', tone: 'dim' };
+  return { text: t('не ранкед'), tone: 'dim' };
 }
 
 function MapRow({
@@ -124,6 +131,7 @@ function MapRow({
   note?: string;
   onOpen: () => void;
 }) {
+  const t = useT();
   return (
     <div className="map-row">
       <div className="map-main">
@@ -155,8 +163,8 @@ function MapRow({
       </div>
 
       <PreviewButton setId={map.setId} className="online-preview" size={12} />
-      <button className="btn ghost map-go" onClick={onOpen} title="Карта уже в osu! — открыть её">
-        <IconArrowRight size={14} /> в osu!
+      <button className="btn ghost map-go" onClick={onOpen} title={t('Карта уже в osu! — открыть её')}>
+        <IconArrowRight size={14} /> {t('в osu!')}
       </button>
     </div>
   );
@@ -191,6 +199,7 @@ function OnlineRow({
 }) {
   const status = statusChip(map.status);
   const [likeOpen, setLikeOpen] = useState(false);
+  const t = useT();
   return (
     <div className="online-row">
       <div className="online-cover">
@@ -206,7 +215,9 @@ function OnlineRow({
           {map.artist} · {map.mapper}
         </div>
         <div className="map-chips">
-          <span className="map-chip online-chip">{downloaded ? 'скачана' : installed ? 'уже в osu!' : 'не играл'}</span>
+          <span className="map-chip online-chip">
+            {downloaded ? t('скачана') : installed ? t('уже в osu!') : t('не играл')}
+          </span>
           {status && <span className={'map-chip map-status ' + status.tone}>{status.text}</span>}
           {map.why?.slice(0, 2).map((reason) => (
             <span className="map-chip" key={reason}>
@@ -230,8 +241,8 @@ function OnlineRow({
           <div className="map-hide-wrap">
             <button
               className={'map-hide map-like' + (likedArtist || likedMapper ? ' on' : '')}
-              title="нравится — подниму похожие карты"
-              aria-label="нравится"
+              title={t('нравится — подниму похожие карты')}
+              aria-label={t('нравится')}
               aria-haspopup="menu"
               aria-expanded={Boolean(likeOpen)}
               onClick={() => setLikeOpen((value) => !value)}
@@ -247,7 +258,7 @@ function OnlineRow({
                     setLikeOpen(false);
                   }}
                 >
-                  {likedArtist ? 'убрать отметку' : 'нравится артист'} <span>{map.artist}</span>
+                  {likedArtist ? t('убрать отметку') : t('нравится артист')} <span>{map.artist}</span>
                 </button>
                 <button
                   className={likedMapper ? 'active' : ''}
@@ -256,7 +267,7 @@ function OnlineRow({
                     setLikeOpen(false);
                   }}
                 >
-                  {likedMapper ? 'убрать отметку' : 'нравится маппер'} <span>{map.mapper}</span>
+                  {likedMapper ? t('убрать отметку') : t('нравится маппер')} <span>{map.mapper}</span>
                 </button>
               </div>
             )}
@@ -264,19 +275,19 @@ function OnlineRow({
         )}
         {downloaded || installed ? (
           <button className="btn ghost online-dl online-open" onClick={onOpen}>
-            <IconArrowRight size={14} /> в osu!
+            <IconArrowRight size={14} /> {t('в osu!')}
           </button>
         ) : (
           <button className="btn ghost online-dl" onClick={onDownload} disabled={downloading}>
-            <IconDownload size={14} /> {downloading ? 'качаю…' : 'скачать'}
+            <IconDownload size={14} /> {downloading ? t('качаю…') : t('скачать')}
           </button>
         )}
         {onHide && (
           <div className="map-hide-wrap">
             <button
               className="map-hide"
-              title="больше не предлагать"
-              aria-label="больше не предлагать"
+              title={t('больше не предлагать')}
+              aria-label={t('больше не предлагать')}
               aria-haspopup="menu"
               aria-expanded={Boolean(hideOpen)}
               onClick={onHideToggle}
@@ -286,10 +297,10 @@ function OnlineRow({
             {hideOpen && (
               <div className="map-hide-menu" role="menu">
                 <button onClick={() => onHide('artist')}>
-                  скрыть артиста <span>{map.artist}</span>
+                  {t('скрыть артиста')} <span>{map.artist}</span>
                 </button>
                 <button onClick={() => onHide('mapper')}>
-                  скрыть маппера <span>{map.mapper}</span>
+                  {t('скрыть маппера')} <span>{map.mapper}</span>
                 </button>
               </div>
             )}
@@ -297,7 +308,7 @@ function OnlineRow({
         )}
         <button
           className="map-open"
-          title="Открыть страницу карты"
+          title={t('Открыть страницу карты')}
           onClick={() => bridge.openExternal(`https://osu.ppy.sh/beatmapsets/${map.setId}`)}
         >
           <IconExternal size={14} />
@@ -336,6 +347,7 @@ function OnlineCard({
 }) {
   const status = statusChip(map.status);
   const [likeOpen, setLikeOpen] = useState(false);
+  const t = useT();
   const cardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -387,9 +399,9 @@ function OnlineCard({
         </div>
         <div className="map-chips">
           {downloaded ? (
-            <span className="map-chip online-chip">скачана</span>
+            <span className="map-chip online-chip">{t('скачана')}</span>
           ) : installed ? (
-            <span className="map-chip online-chip">уже в osu!</span>
+            <span className="map-chip online-chip">{t('уже в osu!')}</span>
           ) : null}
           {map.why?.slice(0, 2).map((reason) => (
             <span className="map-chip" key={reason}>
@@ -405,8 +417,8 @@ function OnlineCard({
           <div className="map-hide-wrap">
             <button
               className={'map-hide map-like' + (likedArtist || likedMapper ? ' on' : '')}
-              title="нравится — подниму похожие карты"
-              aria-label="нравится"
+              title={t('нравится — подниму похожие карты')}
+              aria-label={t('нравится')}
               aria-haspopup="menu"
               aria-expanded={Boolean(likeOpen)}
               onClick={() => setLikeOpen((value) => !value)}
@@ -422,7 +434,7 @@ function OnlineCard({
                     setLikeOpen(false);
                   }}
                 >
-                  {likedArtist ? 'убрать отметку' : 'нравится артист'} <span>{map.artist}</span>
+                  {likedArtist ? t('убрать отметку') : t('нравится артист')} <span>{map.artist}</span>
                 </button>
                 <button
                   className={likedMapper ? 'active' : ''}
@@ -431,7 +443,7 @@ function OnlineCard({
                     setLikeOpen(false);
                   }}
                 >
-                  {likedMapper ? 'убрать отметку' : 'нравится маппер'} <span>{map.mapper}</span>
+                  {likedMapper ? t('убрать отметку') : t('нравится маппер')} <span>{map.mapper}</span>
                 </button>
               </div>
             )}
@@ -439,19 +451,19 @@ function OnlineCard({
         )}
         {downloaded || installed ? (
           <button className="btn ghost online-dl online-open" onClick={onOpen}>
-            <IconArrowRight size={14} /> в osu!
+            <IconArrowRight size={14} /> {t('в osu!')}
           </button>
         ) : (
           <button className="btn ghost online-dl" onClick={onDownload} disabled={downloading}>
-            <IconDownload size={14} /> {downloading ? 'качаю…' : 'скачать'}
+            <IconDownload size={14} /> {downloading ? t('качаю…') : t('скачать')}
           </button>
         )}
         {onHide && (
           <div className="map-hide-wrap">
             <button
               className="map-hide"
-              title="больше не предлагать"
-              aria-label="больше не предлагать"
+              title={t('больше не предлагать')}
+              aria-label={t('больше не предлагать')}
               aria-haspopup="menu"
               aria-expanded={Boolean(hideOpen)}
               onClick={onHideToggle}
@@ -461,10 +473,10 @@ function OnlineCard({
             {hideOpen && (
               <div className="map-hide-menu" role="menu">
                 <button onClick={() => onHide('artist')}>
-                  скрыть артиста <span>{map.artist}</span>
+                  {t('скрыть артиста')} <span>{map.artist}</span>
                 </button>
                 <button onClick={() => onHide('mapper')}>
-                  скрыть маппера <span>{map.mapper}</span>
+                  {t('скрыть маппера')} <span>{map.mapper}</span>
                 </button>
               </div>
             )}
@@ -472,7 +484,7 @@ function OnlineCard({
         )}
         <button
           className="map-open"
-          title="Открыть страницу карты"
+          title={t('Открыть страницу карты')}
           onClick={() => bridge.openExternal(`https://osu.ppy.sh/beatmapsets/${map.setId}`)}
         >
           <IconExternal size={14} />
@@ -483,6 +495,7 @@ function OnlineCard({
 }
 
 export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Props) {
+  const t = useT();
   const scan = boot.scan;
   const [onlyNew, setOnlyNew] = useState(true);
   const [online, setOnline] = useState<MapSearchResult | null>(null);
@@ -608,8 +621,8 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
   // are titles, not mapper names the player may never have heard of.
   const historyLine = useMemo(() => {
     const tracks = (scan?.topRepeated ?? []).slice(0, 3).map((item) => `«${item.title}»`);
-    return tracks.length ? `часто играешь ${tracks.join(', ')}` : '';
-  }, [scan?.topRepeated]);
+    return tracks.length ? t('часто играешь {tracks}', { tracks: tracks.join(', ') }) : '';
+  }, [scan?.topRepeated, t]);
 
   // Only what the search actually applies: chosen genre/language, ranked-only,
   // explicit likes, and always the player's tempo, length and difficulty.
@@ -617,11 +630,11 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
     const bits: string[] = [];
     if (filters.genres.length) bits.push(labelList(GENRE_CHIPS, filters.genres));
     if (filters.languages.length) bits.push(labelList(LANGUAGE_CHIPS, filters.languages));
-    if (filters.rankedOnly) bits.push('только ранкед');
-    if (filters.likedArtists.length + filters.likedMappers.length) bits.push('твои отметки «нравится»');
-    bits.push(STAR_MODES.find((mode) => mode.id === starMode)?.label ?? 'мой уровень');
+    if (filters.rankedOnly) bits.push(t('только ранкед'));
+    if (filters.likedArtists.length + filters.likedMappers.length) bits.push(t('твои отметки «нравится»'));
+    bits.push(t(STAR_MODES.find((mode) => mode.id === starMode)?.label ?? 'мой уровень'));
     return bits.join(' · ');
-  }, [filters, starMode]);
+  }, [filters, starMode, t]);
 
   const onlineParams = useMemo(() => {
     const bpm = scan?.preferences?.bpm;
@@ -684,9 +697,13 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
       .slice(0, 6)
       .map((map) => ({
         map,
-        reasons: [`цель ${fmtNum(target, 1)}★`, `комфорт ${fmtNum(comfort, 1)}★`, 'новое для тебя'],
+        reasons: [
+          t('цель {stars}★', { stars: fmtNum(target, 1) }),
+          t('комфорт {stars}★', { stars: fmtNum(comfort, 1) }),
+          t('новое для тебя'),
+        ],
       }));
-  }, [maps, comfort, similarIds]);
+  }, [maps, comfort, similarIds, t]);
 
   const forgotten = useMemo(
     () =>
@@ -696,9 +713,12 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
         .slice(0, 5)
         .map((map) => ({
           map,
-          reasons: [`лучший ${fmtNum(map.bestAcc, 1)}%`, `${fmtInt(map.plays)} плеев`],
+          reasons: [
+            t('лучший {acc}%', { acc: fmtNum(map.bestAcc, 1) }),
+            t('{n} {plays}', { n: fmtInt(map.plays), plays: plural(map.plays, 'плей', 'плея', 'плеев') }),
+          ],
         })),
-    [maps, now],
+    [maps, now, t],
   );
 
   const activeFilters =
@@ -798,22 +818,39 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
       const result = await bridge.downloadMap(map.setId);
       if (result.ok && result.opened) {
         setDownloaded((prev) => (prev.includes(map.setId) ? prev : [...prev, map.setId]));
-        setNotice(`«${map.title}» ушла в osu! — он импортирует её сам. Через пару секунд можно жать «в osu!».`);
+        setNotice(
+          t('«{title}» ушла в osu! — он импортирует её сам. Через пару секунд можно жать «в osu!».', {
+            title: map.title,
+          }),
+        );
         [2000, 6000, 12000].forEach((ms) => window.setTimeout(refreshInstalled, ms));
       } else if (result.ok) {
-        setNotice(`«${map.title}» лежит в загрузках, но osu! файл не подхватил. Открой его вручную.`);
+        setNotice(
+          t('«{title}» лежит в загрузках, но osu! файл не подхватил. Открой его вручную.', { title: map.title }),
+        );
       } else {
-        const why = result.error || 'ошибка';
+        const why = result.error || t('ошибка');
         const unranked = Boolean(map.status) && !['ranked', 'approved', 'qualified', 'loved'].includes(map.status);
         setNotice(
           unranked
-            ? `«${map.title}» нет ни в одном зеркале (${why}). Такие карты (${map.status === 'graveyard' ? 'graveyard' : 'не ранкед'}) архивы хранят не все. Открыл страницу osu! — скачать можно после входа в аккаунт.`
-            : `Скачать не вышло (${why}). Открываю страницу карты в браузере.`,
+            ? t(
+                '«{title}» нет ни в одном зеркале ({why}). Такие карты ({kind}) архивы хранят не все. Открыл страницу osu! — скачать можно после входа в аккаунт.',
+                {
+                  title: map.title,
+                  why,
+                  kind: map.status === 'graveyard' ? 'graveyard' : t('не ранкед'),
+                },
+              )
+            : t('Скачать не вышло ({why}). Открываю страницу карты в браузере.', { why }),
         );
         void bridge.openExternal(`https://osu.ppy.sh/beatmapsets/${map.setId}`);
       }
     } catch (err) {
-      setNotice(`Скачать не вышло: ${err instanceof Error ? err.message : String(err)}. Открываю страницу карты.`);
+      setNotice(
+        t('Скачать не вышло: {error}. Открываю страницу карты.', {
+          error: err instanceof Error ? err.message : String(err),
+        }),
+      );
       void bridge.openExternal(`https://osu.ppy.sh/beatmapsets/${map.setId}`);
     } finally {
       setDownloadId(0);
@@ -831,12 +868,12 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
       <div className="maps fade-in">
         <div className="card maps-empty">
           <IconSearch size={22} />
-          <b>Карты пока не прочитаны</b>
+          <b>{t('Карты пока не прочитаны')}</b>
           <p className="note">
-            Проверь папку osu! в настройках и запусти сканирование. Без него я не знаю, что у тебя есть.
+            {t('Проверь папку osu! в настройках и запусти сканирование. Без него я не знаю, что у тебя есть.')}
           </p>
           <button className="btn" onClick={onScan}>
-            <IconRefresh /> сканировать
+            <IconRefresh /> {t('сканировать')}
           </button>
         </div>
       </div>
@@ -845,34 +882,36 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
 
   const noCredentials = online?.error === 'no credentials';
   const onlineError = noCredentials
-    ? 'Добавь свои ключи osu! API в Настройках — тогда появятся новые карты. Без них всё локальное работает.'
+    ? t('Добавь свои ключи osu! API в Настройках — тогда появятся новые карты. Без них всё локальное работает.')
     : online?.error
-      ? `osu! не ответил: ${online.error}. Чаще всего это лимит запросов или сеть — попробуй ещё раз.`
+      ? t('osu! не ответил: {error}. Чаще всего это лимит запросов или сеть — попробуй ещё раз.', {
+          error: online.error,
+        })
       : '';
 
   return (
     <div className={'maps fade-in' + (searchingNow ? ' searching' : '')}>
       <div className="maps-head">
         <div>
-          <div className="card-title">подбор карт</div>
+          <div className="card-title">{t('подбор карт')}</div>
           <div className="maps-stats">
             <span>
-              <b>{fmtInt(maps.length)}</b> карт в базе
+              <b>{fmtInt(maps.length)}</b> {t('карт в базе')}
             </span>
             <span>
-              <b>{fmtInt(playedCount)}</b> играл
+              <b>{fmtInt(playedCount)}</b> {t('играл')}
             </span>
             <span>
-              комфорт <b>{fmtNum(comfort, 1)}★</b>
+              {t('комфорт')} <b>{fmtNum(comfort, 1)}★</b>
             </span>
           </div>
         </div>
         <div className="maps-actions">
           <button className={'btn ghost' + (onlyNew ? ' active' : '')} onClick={() => setOnlyNew((value) => !value)}>
-            {onlyNew ? 'только новое' : 'включая знакомое'}
+            {onlyNew ? t('только новое') : t('включая знакомое')}
           </button>
           <button className="btn ghost" onClick={onScan}>
-            <IconRefresh /> обновить
+            <IconRefresh /> {t('обновить')}
           </button>
         </div>
       </div>
@@ -886,7 +925,7 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
             setResults(null);
             setSearching(false);
           }}
-          placeholder="найти карту: название, артист или маппер"
+          placeholder={t('найти карту: название, артист или маппер')}
           spellCheck={false}
         />
         {query && (
@@ -897,7 +936,7 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
               setResults(null);
               setSearching(false);
             }}
-            aria-label="очистить"
+            aria-label={t('очистить')}
           >
             ×
           </button>
@@ -907,18 +946,21 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
       {searchingNow && (
         <section className="map-section search-section">
           <div className="section-title">
-            <IconSearch size={14} /> поиск · «{searchValue}»
+            <IconSearch size={14} /> {t('поиск · «{query}»', { query: searchValue })}
             <button
               className={'section-action' + (rankedOnly ? ' active' : '')}
               onClick={() => setRankedOnly((value) => !value)}
             >
-              {rankedOnly ? 'только ранкед' : 'все статусы'}
+              {rankedOnly ? t('только ранкед') : t('все статусы')}
             </button>
           </div>
           {results?.ok && (
             <p className="online-why">
-              в osu! {fmtInt(results.total)} {plural(results.total, 'карта', 'карты', 'карт')} · показано{' '}
-              {results.maps.length}
+              {t('в osu! {n} {maps} · показано {shown}', {
+                n: fmtInt(results.total),
+                maps: plural(results.total, 'карта', 'карты', 'карт'),
+                shown: results.maps.length,
+              })}
             </p>
           )}
           {localHits.length > 0 && (
@@ -928,8 +970,10 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
                   key={map.id}
                   map={map}
                   reasons={[
-                    map.plays ? `${map.plays} ${plural(map.plays, 'плей', 'плея', 'плеев')}` : 'ещё не играл',
-                    'уже в базе',
+                    map.plays
+                      ? t('{n} {plays}', { n: map.plays, plays: plural(map.plays, 'плей', 'плея', 'плеев') })
+                      : t('ещё не играл'),
+                    t('уже в базе'),
                   ]}
                   onOpen={() => void open(map)}
                 />
@@ -960,18 +1004,18 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
                 <span className="online-state-icon">
                   <IconSearch size={17} />
                 </span>
-                <b>{results?.ok ? 'в osu! такого не нашлось' : 'поиск не отвечает'}</b>
+                <b>{results?.ok ? t('в osu! такого не нашлось') : t('поиск не отвечает')}</b>
                 <p>
                   {results?.error === 'no credentials'
-                    ? 'Без ключей osu! API ищу только по своей базе — она выше. Ключи можно добавить в Настройках.'
-                    : results?.error || 'Попробуй другое название или проверь сеть.'}
+                    ? t('Без ключей osu! API ищу только по своей базе — она выше. Ключи можно добавить в Настройках.')
+                    : results?.error || t('Попробуй другое название или проверь сеть.')}
                 </p>
               </div>
             )}
           </div>
           {results?.ok && results.next && (
             <button className="btn ghost map-more" onClick={() => void moreSearch()} disabled={searchMore}>
-              {searchMore ? 'тяну…' : 'показать ещё'}
+              {searchMore ? t('тяну…') : t('показать ещё')}
             </button>
           )}
         </section>
@@ -979,7 +1023,7 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
 
       {seed && (
         <div className="card seed-card">
-          <div className="seed-label">точка отсчёта</div>
+          <div className="seed-label">{t('точка отсчёта')}</div>
           <div className="seed-main">
             <b>{seed.title}</b>
             <span>
@@ -993,19 +1037,22 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
             {seed.lastAt > 0 && <span>{daysAgo(seed.lastAt, now)}</span>}
           </div>
           <p className="seed-hint">
-            Это твоя последняя карта. От неё считаю похожие: темп, сложность и длина рядом — значит играется знакомо.
+            {t(
+              'Это твоя последняя карта. От неё считаю похожие: темп, сложность и длина рядом — значит играется знакомо.',
+            )}
           </p>
         </div>
       )}
 
       <section className="map-section">
         <div className="section-title">
-          <IconSpark size={13} /> новое из osu! · под твой вкус
+          <IconSpark size={13} /> {t('новое из osu! · под твой вкус')}
           <button
             className={'section-action' + (activeFilters ? ' active' : '')}
             onClick={() => setShowFilters((value) => !value)}
           >
-            <IconGear size={12} /> фильтры{activeFilters ? ` · ${activeFilters}` : ''}
+            <IconGear size={12} /> {t('фильтры')}
+            {activeFilters ? ` · ${activeFilters}` : ''}
           </button>
           <button
             className="section-action"
@@ -1019,20 +1066,20 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
               setCursorDepth(0);
               setNotice(
                 cursorDepth > 0
-                  ? 'Дальше выдача пустая — вернул в начало.'
-                  : 'Дальше новых карт нет. Это вся подборка под твой вкус.',
+                  ? t('Дальше выдача пустая — вернул в начало.')
+                  : t('Дальше новых карт нет. Это вся подборка под твой вкус.'),
               );
             }}
           >
-            <IconRefresh size={12} /> другие
+            <IconRefresh size={12} /> {t('другие')}
           </button>
         </div>
-        <p className="online-why">учитываю: {appliedLine}, темп и длину</p>
+        <p className="online-why">{t('учитываю: {filters}, темп и длину', { filters: appliedLine })}</p>
         {historyLine && <p className="online-why history-line">{historyLine}</p>}
         {showFilters && (
           <div className="card map-filters">
             <div className="filter-group">
-              <span className="filter-label">жанр</span>
+              <span className="filter-label">{t('жанр')}</span>
               <div className="filter-chips">
                 {GENRE_CHIPS.map((genre) => (
                   <button
@@ -1040,13 +1087,13 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
                     className={'filter-chip' + (filters.genres.includes(genre.id) ? ' on' : '')}
                     onClick={() => toggleId('genres', genre.id)}
                   >
-                    {genre.label}
+                    {t(genre.label)}
                   </button>
                 ))}
               </div>
             </div>
             <div className="filter-group">
-              <span className="filter-label">язык</span>
+              <span className="filter-label">{t('язык')}</span>
               <div className="filter-chips">
                 {LANGUAGE_CHIPS.map((language) => (
                   <button
@@ -1054,13 +1101,13 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
                     className={'filter-chip' + (filters.languages.includes(language.id) ? ' on' : '')}
                     onClick={() => toggleId('languages', language.id)}
                   >
-                    {language.label}
+                    {t(language.label)}
                   </button>
                 ))}
               </div>
             </div>
             <div className="filter-group">
-              <span className="filter-label">сложность</span>
+              <span className="filter-label">{t('сложность')}</span>
               <div className="filter-chips">
                 {STAR_MODES.map((mode) => (
                   <button
@@ -1068,34 +1115,34 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
                     className={'filter-chip' + (starMode === mode.id ? ' on' : '')}
                     onClick={() => chooseStarMode(mode.id)}
                   >
-                    {mode.label}
+                    {t(mode.label)}
                   </button>
                 ))}
               </div>
             </div>
             <div className="filter-group">
-              <span className="filter-label">ещё</span>
+              <span className="filter-label">{t('ещё')}</span>
               <div className="filter-chips">
                 <button
                   className={'filter-chip' + (filters.rankedOnly ? ' on' : '')}
                   onClick={() => patchFilters((prev) => ({ ...prev, rankedOnly: !prev.rankedOnly }))}
                 >
-                  только ранкед
+                  {t('только ранкед')}
                 </button>
                 <button className="filter-chip" onClick={() => patchFilters(() => ({ ...EMPTY_FILTERS }))}>
-                  сбросить
+                  {t('сбросить')}
                 </button>
               </div>
             </div>
             {(filters.likedArtists.length > 0 || filters.likedMappers.length > 0) && (
               <div className="filter-group">
-                <span className="filter-label">нравится</span>
+                <span className="filter-label">{t('нравится')}</span>
                 <div className="filter-chips">
                   {filters.likedArtists.map((artist) => (
                     <button
                       key={'la' + artist}
                       className="filter-chip on liked"
-                      title="убрать отметку"
+                      title={t('убрать отметку')}
                       onClick={() => likeValue('artist', artist)}
                     >
                       ♥ {artist} ×
@@ -1105,7 +1152,7 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
                     <button
                       key={'lm' + mapper}
                       className="filter-chip on liked"
-                      title="убрать отметку"
+                      title={t('убрать отметку')}
                       onClick={() => likeValue('mapper', mapper)}
                     >
                       ♥ {mapper} ×
@@ -1116,13 +1163,13 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
             )}
             {(filters.hideArtists.length > 0 || filters.hideMappers.length > 0) && (
               <div className="filter-group">
-                <span className="filter-label">скрыто</span>
+                <span className="filter-label">{t('скрыто')}</span>
                 <div className="filter-chips">
                   {filters.hideArtists.map((artist) => (
                     <button
                       key={'a' + artist}
                       className="filter-chip on"
-                      title="вернуть в подборку"
+                      title={t('вернуть в подборку')}
                       onClick={() => unhide('hideArtists', artist)}
                     >
                       {artist} ×
@@ -1132,7 +1179,7 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
                     <button
                       key={'m' + mapper}
                       className="filter-chip on"
-                      title="вернуть в подборку"
+                      title={t('вернуть в подборку')}
                       onClick={() => unhide('hideMappers', mapper)}
                     >
                       {mapper} ×
@@ -1142,8 +1189,9 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
               </div>
             )}
             <p className="note filter-note">
-              пусто — значит любой. Жанр и язык берутся из метаданных карты. Сердце поднимает артиста или маппера в
-              подборке, крестик убирает их совсем; твоя отметка сильнее того, что я вывел из истории.
+              {t(
+                'пусто — значит любой. Жанр и язык берутся из метаданных карты. Сердце поднимает артиста или маппера в подборке, крестик убирает их совсем; твоя отметка сильнее того, что я вывел из истории.',
+              )}
             </p>
           </div>
         )}
@@ -1182,17 +1230,17 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
               <span className="online-state-icon">
                 <IconExternal size={17} />
               </span>
-              <b>{noCredentials ? 'Ключи osu! API не заданы' : 'osu! не ответил'}</b>
+              <b>{noCredentials ? t('Ключи osu! API не заданы') : t('osu! не ответил')}</b>
               <p>{onlineError}</p>
               {noCredentials && <ApiGuide compact />}
               <div className="online-state-actions">
                 {!noCredentials && (
                   <button className="btn ghost" onClick={() => void loadOnline(true)}>
-                    <IconRefresh size={13} /> повторить
+                    <IconRefresh size={13} /> {t('повторить')}
                   </button>
                 )}
                 <button className="btn ghost" onClick={onScan}>
-                  пересканировать базу
+                  {t('пересканировать базу')}
                 </button>
               </div>
             </div>
@@ -1201,11 +1249,11 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
               <span className="online-state-icon">
                 <IconSearch size={17} />
               </span>
-              <b>{cursorDepth > 0 ? 'Дальше пусто' : 'Подходящих карт не нашлось'}</b>
+              <b>{cursorDepth > 0 ? t('Дальше пусто') : t('Подходящих карт не нашлось')}</b>
               <p>
                 {cursorDepth > 0
-                  ? 'Нажми «другие» ещё раз — вернёт в начало подборки.'
-                  : 'Всё, что подходило под вкус, уже в базе. Сыграй что-нибудь новое — подберу заново.'}
+                  ? t('Нажми «другие» ещё раз — вернёт в начало подборки.')
+                  : t('Всё, что подходило под вкус, уже в базе. Сыграй что-нибудь новое — подберу заново.')}
               </p>
               <div className="online-state-actions">
                 <button
@@ -1219,7 +1267,7 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
                     void loadOnline(true);
                   }}
                 >
-                  {cursorDepth > 0 ? 'в начало' : 'обновить подборку'}
+                  {cursorDepth > 0 ? t('в начало') : t('обновить подборку')}
                 </button>
               </div>
             </div>
@@ -1228,7 +1276,7 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
         {online && online.maps.length < 6 && (online.fallback?.length ?? 0) > 0 && (
           <div className="online-fallback">
             <div className="online-fallback-note">
-              подходящего под твой вкус мало — вот ближайшее, но это не твой жанр
+              {t('подходящего под твой вкус мало — вот ближайшее, но это не твой жанр')}
             </div>
             <div className="card map-list online-list">
               {online.fallback?.map((map) => (
@@ -1259,7 +1307,7 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
       {seed && (
         <section className="map-section">
           <div className="section-title">
-            <IconSearch size={14} /> похожие по темпу и сложности
+            <IconSearch size={14} /> {t('похожие по темпу и сложности')}
           </div>
           <div className="card map-list">
             {similar.length ? (
@@ -1267,7 +1315,7 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
                 <MapRow key={map.id} map={map} reasons={reasons} onOpen={() => void open(map)} />
               ))
             ) : (
-              <div className="empty">Похожего не нашлось. Выключи «только новое» или обнови базу карт.</div>
+              <div className="empty">{t('Похожего не нашлось. Выключи «только новое» или обнови базу карт.')}</div>
             )}
           </div>
         </section>
@@ -1275,7 +1323,7 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
 
       <section className="map-section">
         <div className="section-title">
-          <IconStar size={13} /> следующий шаг
+          <IconStar size={13} /> {t('следующий шаг')}
         </div>
         <div className="card map-list">
           {level.length ? (
@@ -1283,7 +1331,7 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
               <MapRow key={map.id} map={map} reasons={reasons} onOpen={() => void open(map)} />
             ))
           ) : (
-            <div className="empty">Все карты этого уровня уже сыграны. Загляни в «похожие».</div>
+            <div className="empty">{t('Все карты этого уровня уже сыграны. Загляни в «похожие».')}</div>
           )}
         </div>
       </section>
@@ -1291,7 +1339,7 @@ export function MapFinder({ boot, onScan, liveMapId = 0, onPatchSettings }: Prop
       {forgotten.length > 0 && (
         <section className="map-section">
           <div className="section-title">
-            <IconRefresh size={13} /> давно не играл
+            <IconRefresh size={13} /> {t('давно не играл')}
           </div>
           <div className="card map-list">
             {forgotten.map(({ map, reasons }) => (

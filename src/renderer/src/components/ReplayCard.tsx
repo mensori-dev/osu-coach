@@ -3,7 +3,10 @@ import { motion } from 'framer-motion';
 import type { ReplayDetail, ReplayResult } from '../types';
 import { bridge } from '../hooks';
 import { fmtNum, plural } from '../utils';
+import { useT } from '../i18n';
 import { IconExternal, IconRefresh, IconSearch } from './Icons';
+
+type T = ReturnType<typeof useT>;
 
 const KIND_LABEL: Record<string, string> = {
   stream: 'стрим',
@@ -17,15 +20,16 @@ function secs(ms: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
-function errorText(error: string | null | undefined): string {
-  if (error === 'no-replays-folder') return 'osu! ещё не сохранил ни одного реплея.';
-  if (error === 'empty') return 'Папка Replays пустая — сыграй карту, и файл появится.';
-  if (error === 'parse-failed') return 'Реплей нашёлся, но не читается (возможно, другая версия osu!).';
-  return 'Не удалось прочитать реплей.';
+function errorText(error: string | null | undefined, t: T): string {
+  if (error === 'no-replays-folder') return t('osu! ещё не сохранил ни одного реплея.');
+  if (error === 'empty') return t('Папка Replays пустая — сыграй карту, и файл появится.');
+  if (error === 'parse-failed') return t('Реплей нашёлся, но не читается (возможно, другая версия osu!).');
+  return t('Не удалось прочитать реплей.');
 }
 
 /** A real breakdown of the newest .osr: taps, streams, aim jumps and where it broke. */
 export function ReplayCard() {
+  const t = useT();
   const [data, setData] = useState<ReplayResult | null | undefined>(undefined);
   const [loading, setLoading] = useState(false);
 
@@ -69,32 +73,32 @@ export function ReplayCard() {
     <div className="card replay-card">
       <div className="replay-head">
         <div>
-          <div className="card-title">последний .osr</div>
+          <div className="card-title">{t('последний .osr')}</div>
           <div className="replay-sub">
             {a
-              ? `${a.player} · ${data?.file ?? 'последний'} · ${secs(a.durationMs)}`
-              : 'по файлу .osr — где сыпется тап и аим'}
+              ? `${a.player} · ${data?.file ?? t('последний')} · ${secs(a.durationMs)}`
+              : t('по файлу .osr — где сыпется тап и аим')}
           </div>
         </div>
         <div className="replay-actions">
           <button className="btn ghost replay-refresh" onClick={() => void pick()} disabled={loading}>
-            <IconSearch /> выбрать .osr
+            <IconSearch /> {t('выбрать .osr')}
           </button>
           <button className="btn ghost replay-refresh" onClick={() => void bridge.replayOpenFolder()}>
-            <IconExternal /> папка Replays
+            <IconExternal /> {t('папка Replays')}
           </button>
           <button className="btn ghost replay-refresh" onClick={() => void refresh()} disabled={loading}>
-            <IconRefresh /> {loading ? 'читаю…' : 'последний'}
+            <IconRefresh /> {loading ? t('читаю…') : t('последний')}
           </button>
         </div>
       </div>
 
       {data && !a && !loading && (
         <div className="replay-empty">
-          <b>{errorText(data?.error)}</b>
+          <b>{errorText(data?.error, t)}</b>
           <span>
-            osu! обычно кладёт реплеи в <code>{data?.path || 'osu!\\Replays'}</code> сам после доигранной карты. Если
-            папка пустая — нажми «выбрать .osr» и подсунуть файл руками.
+            {t('osu! обычно кладёт реплеи в')} <code>{data?.path || 'osu!\\Replays'}</code>{' '}
+            {t('сам после доигранной карты. Если папка пустая — нажми «выбрать .osr» и подсунуть файл руками.')}
           </span>
         </div>
       )}
@@ -108,21 +112,21 @@ export function ReplayCard() {
         >
           <div className="replay-stats">
             <Stat
-              label="точность"
+              label={t('точность')}
               value={`${fmtNum(a.accuracy, 2)}%`}
               tone={a.accuracy >= 97 ? 'good' : a.accuracy >= 92 ? 'ok' : 'bad'}
             />
             <Stat
-              label="промахи"
+              label={t('промахи')}
               value={String(a.counts.miss)}
               tone={a.counts.miss === 0 ? 'good' : a.counts.miss <= 3 ? 'ok' : 'bad'}
             />
-            <Stat label="комбо" value={`${a.maxCombo}×`} />
-            <Stat label="темп тапа" value={a.tapBpm ? `${a.tapBpm} bpm` : '—'} />
-            <Stat label="чередование" value={`${Math.round(a.alternate * 100)}%`} />
-            <Stat label="стримов" value={String(a.streams)} />
-            <Stat label="макс. джамп" value={`${a.maxJump}px`} tone={a.maxJump > 240 ? 'bad' : 'ok'} />
-            <Stat label="нажатий" value={String(a.taps)} />
+            <Stat label={t('комбо')} value={`${a.maxCombo}×`} />
+            <Stat label={t('темп тапа')} value={a.tapBpm ? `${a.tapBpm} bpm` : '—'} />
+            <Stat label={t('чередование')} value={`${Math.round(a.alternate * 100)}%`} />
+            <Stat label={t('стримов')} value={String(a.streams)} />
+            <Stat label={t('макс. джамп')} value={`${a.maxJump}px`} tone={a.maxJump > 240 ? 'bad' : 'ok'} />
+            <Stat label={t('нажатий')} value={String(a.taps)} />
           </div>
 
           <ReplayChart taps={a.timeline.tapSeries} speed={a.timeline.speedSeries} />
@@ -131,23 +135,23 @@ export function ReplayCard() {
           {!a.detail && a.detailNote && (
             <div className="replay-caveat">
               {a.detailNote === 'map-not-found'
-                ? 'детальный разбор не построить: этой карты нет в твоей базе osu!. Скачай её, и разбор появится.'
+                ? t('детальный разбор не построить: этой карты нет в твоей базе osu!. Скачай её, и разбор появится.')
                 : a.detailNote === 'osu-missing'
-                  ? 'карта в базе есть, а файла .osu в Songs не нашлось. Итоги из реплея выше всё равно верные.'
-                  : 'карту не получилось разобрать, но итоги из реплея выше верные.'}
+                  ? t('карта в базе есть, а файла .osu в Songs не нашлось. Итоги из реплея выше всё равно верные.')
+                  : t('карту не получилось разобрать, но итоги из реплея выше верные.')}
             </div>
           )}
 
           <div className="replay-notes">
             <div className="replay-verdicts">
               {a.summary.verdicts.map((line) => (
-                <span key={line}>{line}</span>
+                <span key={line}>{t(line)}</span>
               ))}
             </div>
             <div className="replay-tips">
               {a.summary.tips.map((line) => (
                 <p key={line}>
-                  <b>совет.</b> {line}
+                  <b>{t('совет.')}</b> {t(line)}
                 </p>
               ))}
             </div>
@@ -165,6 +169,7 @@ function ReplayDetailBlock({
   detail: ReplayDetail;
   counts: { n300: number; n100: number; n50: number; miss: number };
 }) {
+  const t = useT();
   const m = detail.map;
   const { streamAbs, jumpAbs, verdict } = detail.profile;
   return (
@@ -176,37 +181,43 @@ function ReplayDetailBlock({
           </span>
           <span className="replay-map-meta">
             [{m.version}] · {fmtNum(m.stars, 2)}★ · OD {fmtNum(m.od, 1)}
-            {m.bpm ? ` · ${Math.round(m.bpm)} bpm` : ''} · {m.objects} нот
+            {m.bpm ? ` · ${Math.round(m.bpm)} bpm` : ''} ·{' '}
+            {t('{n} {notes}', {
+              n: m.objects,
+              notes: plural(m.objects, 'нота', 'ноты', 'нот'),
+            })}
           </span>
         </div>
       )}
 
       <div className="replay-profile">
         <div className="replay-profile-item">
-          <span>стримы</span>
-          <b className={streamAbs > jumpAbs + 5 ? 'tone-bad' : ''}>{streamAbs} мс</b>
+          <span>{t('стримы')}</span>
+          <b className={streamAbs > jumpAbs + 5 ? 'tone-bad' : ''}>{t('{n} мс', { n: streamAbs })}</b>
         </div>
         <div className="replay-profile-item">
-          <span>джампы</span>
-          <b className={jumpAbs > streamAbs + 5 ? 'tone-bad' : ''}>{jumpAbs} мс</b>
+          <span>{t('джампы')}</span>
+          <b className={jumpAbs > streamAbs + 5 ? 'tone-bad' : ''}>{t('{n} мс', { n: jumpAbs })}</b>
         </div>
-        <div className="replay-profile-verdict">{verdict ?? 'мало данных для сравнения'}</div>
+        <div className="replay-profile-verdict">{t(verdict ?? 'мало данных для сравнения')}</div>
       </div>
 
       <div className="replay-moments">
-        <div className="replay-moments-title">где сыпалось</div>
+        <div className="replay-moments-title">{t('где сыпалось')}</div>
         {detail.moments.length ? (
           detail.moments.map((moment) => (
             <div className="replay-moment" key={`${moment.at}-${moment.text}`}>
-              <span className={'rm-kind rm-' + moment.kind}>{KIND_LABEL[moment.kind] ?? moment.kind}</span>
-              <span className="rm-text">{moment.text}</span>
+              <span className={'rm-kind rm-' + moment.kind}>{t(KIND_LABEL[moment.kind] ?? moment.kind)}</span>
+              <span className="rm-text">{t(moment.text)}</span>
             </div>
           ))
         ) : (
           <div className="replay-moment-empty">
             {counts.miss || counts.n100 || counts.n50
-              ? 'в тапах явного провала не нашлось: в стримах окна перекрываются, поэтому такие промахи тут не видны. Итоги выше — из самого реплея.'
-              : 'ни одного промаха в реплее — сыграно чисто, разбирать нечего.'}
+              ? t(
+                  'в тапах явного провала не нашлось: в стримах окна перекрываются, поэтому такие промахи тут не видны. Итоги выше — из самого реплея.',
+                )
+              : t('ни одного промаха в реплее — сыграно чисто, разбирать нечего.')}
           </div>
         )}
       </div>
@@ -216,10 +227,16 @@ function ReplayDetailBlock({
       <OffsetChart timeline={detail.offsetTimeline} />
 
       <div className="replay-caveat">
-        позиции считаны по тапам и сетке карты (окно 50: {detail.windows.w50} мс). В самом реплее: {counts.miss}{' '}
-        {plural(counts.miss, 'промах', 'промаха', 'промахов')}, {counts.n100}{' '}
-        {plural(counts.n100, 'сотка', 'сотки', 'соток')}, {counts.n50}{' '}
-        {plural(counts.n50, 'пятидесятка', 'пятидесятки', 'пятидесяток')}. Это официальный счёт из файла.
+        {t(
+          'позиции считаны по тапам и сетке карты (окно 50: {window} мс). В самом реплее: {miss} {misses}, 100: {n100}, 50: {n50}. Это официальный счёт из файла.',
+          {
+            window: detail.windows.w50,
+            miss: counts.miss,
+            misses: plural(counts.miss, 'промах', 'промаха', 'промахов'),
+            n100: counts.n100,
+            n50: counts.n50,
+          },
+        )}
       </div>
     </div>
   );
@@ -227,6 +244,7 @@ function ReplayDetailBlock({
 
 /** A strip of the whole map: green where it was clean, amber/red where it broke. */
 function SectionHeatmap({ detail }: { detail: ReplayDetail }) {
+  const t = useT();
   const sections = detail.sections;
   if (!sections.length) return null;
   const duration = Math.max(1, ...sections.map((item) => item.endMs));
@@ -239,10 +257,10 @@ function SectionHeatmap({ detail }: { detail: ReplayDetail }) {
   return (
     <div className="replay-heat">
       <div className="replay-heat-legend">
-        <span>карта по времени</span>
-        <span className="rh-clean">чисто</span>
-        <span className="rh-warn">спорно</span>
-        <span className="rh-bad">провал</span>
+        <span>{t('карта по времени')}</span>
+        <span className="rh-clean">{t('чисто')}</span>
+        <span className="rh-warn">{t('спорно')}</span>
+        <span className="rh-bad">{t('провал')}</span>
       </div>
       <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none">
         {sections.map((item, index) => {
@@ -266,6 +284,7 @@ function SectionHeatmap({ detail }: { detail: ReplayDetail }) {
 }
 
 function OffsetChart({ timeline }: { timeline: ReplayDetail['offsetTimeline'] }) {
+  const t = useT();
   const avg = timeline.avg;
   if (!avg.length) return null;
   const w = 600;
@@ -277,11 +296,11 @@ function OffsetChart({ timeline }: { timeline: ReplayDetail['offsetTimeline'] })
     <div className="replay-offsets">
       <div className="replay-offsets-legend">
         <span>
-          <i className="ro-early" /> рано
+          <i className="ro-early" /> {t('рано')}
         </span>
-        <span>тайминг по ходу карты</span>
+        <span>{t('тайминг по ходу карты')}</span>
         <span>
-          поздно <i className="ro-late" />
+          {t('поздно')} <i className="ro-late" />
         </span>
       </div>
       <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none">
@@ -316,6 +335,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: 'go
   );
 }
 function ReplayChart({ taps, speed }: { taps: number[]; speed: number[] }) {
+  const t = useT();
   const n = Math.max(taps.length, speed.length);
   if (n < 2) return null;
   const w = 600;
@@ -347,10 +367,10 @@ function ReplayChart({ taps, speed }: { taps: number[]; speed: number[] }) {
       </svg>
       <div className="replay-chart-legend">
         <span>
-          <i className="rc-dot-bar" /> тапы
+          <i className="rc-dot-bar" /> {t('тапы')}
         </span>
         <span>
-          <i className="rc-dot-line" /> скорость аима
+          <i className="rc-dot-line" /> {t('скорость аима')}
         </span>
       </div>
     </div>

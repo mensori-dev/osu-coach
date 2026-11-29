@@ -1,6 +1,7 @@
 import type { Bootstrap, ScanResult } from './types';
 import type { Tab } from './components/TitleBar';
 import { fmtNum, fmtTime, plural } from './utils';
+import { t } from './i18n';
 
 /**
  * Advice the app can actually stand behind.
@@ -42,44 +43,59 @@ export const loadingTips: string[] = [
   'Длинная карта в конце сессии учит выносливости.',
 ];
 
-const generalTips: Tip[] = [
-  {
-    id: 'general-combo',
-    tone: 'idea',
-    title: 'Комбо — не цель',
-    body: 'Смотри на круги и на ритм. Комбо само догонит: стоит начать следить за счётчиком, и рука начинает спешить.',
-  },
-  {
-    id: 'general-sound',
-    tone: 'idea',
-    title: 'Ритм слышно, а не видно',
-    body: 'В наушниках 300 ставятся по кликам, а не по пикселям. Если ловишь себя на «поздно» — слушай трек, а не круги.',
-  },
-  {
-    id: 'general-warmup',
-    tone: 'idea',
-    title: 'Разминка не для галочки',
-    body: 'Две карты ниже комфорта и одна на комфорте. Руки просыпаются минуте на пятой, рекорды до этого — лотерея.',
-  },
-  {
-    id: 'general-sleep',
-    tone: 'idea',
-    title: 'Усталость видно по цифрам',
-    body: 'Если три плея подряд ниже обычного, дело не в карте. Закрой osu! на десять минут: точность вернётся быстрее, чем от ещё одной попытки.',
-  },
-  {
-    id: 'general-repeat',
-    tone: 'idea',
-    title: 'Одна карта, три подхода',
-    body: 'Три прохода по одной карте дают больше, чем три новые за тот же час. Новое тренирует чтение, повторное — чистоту.',
-  },
-  {
-    id: 'general-hand',
-    tone: 'idea',
-    title: 'Хват слишком крепкий',
-    body: 'Локоть на столе, запястье свободно. Если предплечье устало раньше, чем прошла сессия, ты держишь мышь сильнее, чем нужно.',
-  },
-];
+/** Built on demand: the text follows the current interface language. */
+function generalTips(): Tip[] {
+  return [
+    {
+      id: 'general-combo',
+      tone: 'idea',
+      title: t('Комбо — не цель'),
+      body: t(
+        'Смотри на круги и на ритм. Комбо само догонит: стоит начать следить за счётчиком, и рука начинает спешить.',
+      ),
+    },
+    {
+      id: 'general-sound',
+      tone: 'idea',
+      title: t('Ритм слышно, а не видно'),
+      body: t(
+        'В наушниках 300 ставятся по кликам, а не по пикселям. Если ловишь себя на «поздно» — слушай трек, а не круги.',
+      ),
+    },
+    {
+      id: 'general-warmup',
+      tone: 'idea',
+      title: t('Разминка не для галочки'),
+      body: t(
+        'Две карты ниже комфорта и одна на комфорте. Руки просыпаются минуте на пятой, рекорды до этого — лотерея.',
+      ),
+    },
+    {
+      id: 'general-sleep',
+      tone: 'idea',
+      title: t('Усталость видно по цифрам'),
+      body: t(
+        'Если три плея подряд ниже обычного, дело не в карте. Закрой osu! на десять минут: точность вернётся быстрее, чем от ещё одной попытки.',
+      ),
+    },
+    {
+      id: 'general-repeat',
+      tone: 'idea',
+      title: t('Одна карта, три подхода'),
+      body: t(
+        'Три прохода по одной карте дают больше, чем три новые за тот же час. Новое тренирует чтение, повторное — чистоту.',
+      ),
+    },
+    {
+      id: 'general-hand',
+      tone: 'idea',
+      title: t('Хват слишком крепкий'),
+      body: t(
+        'Локоть на столе, запястье свободно. Если предплечье устало раньше, чем прошла сессия, ты держишь мышь сильнее, чем нужно.',
+      ),
+    },
+  ];
+}
 
 function fromScan(scan: ScanResult): Tip[] {
   const tips: Tip[] = [];
@@ -91,8 +107,11 @@ function fromScan(scan: ScanResult): Tip[] {
     tips.push({
       id: 'miss-rate',
       tone: 'warn',
-      title: 'Промахи дороже соток',
-      body: `${fmtNum(s.missRate, 1)}% нот уходят в мисс. На разминке играй на 0.9x и не гонись за комбо: три чистых прохода дают больше, чем один рекорд с промахом.`,
+      title: t('Промахи дороже соток'),
+      body: t(
+        '{rate}% нот уходят в мисс. На разминке играй на 0.9x и не гонись за комбо: три чистых прохода дают больше, чем один рекорд с промахом.',
+        { rate: fmtNum(s.missRate, 1) },
+      ),
     });
   }
 
@@ -100,9 +119,12 @@ function fromScan(scan: ScanResult): Tip[] {
     tips.push({
       id: 'gap',
       tone: 'warn',
-      title: 'Точность скачет',
-      body: `Между лучшим плеем и медианой ${fmtNum(s.gap, 1)} п.п. Это не потолок, это нервы. Сыграй одну карту три раза подряд и держи ровно, а не на рекорд.`,
-      action: { label: 'к разборам', tab: 'plays' },
+      title: t('Точность скачет'),
+      body: t(
+        'Между лучшим плеем и медианой {gap} п.п. Это не потолок, это нервы. Сыграй одну карту три раза подряд и держи ровно, а не на рекорд.',
+        { gap: fmtNum(s.gap, 1) },
+      ),
+      action: { label: t('к разборам'), tab: 'plays' },
     });
   }
 
@@ -110,9 +132,12 @@ function fromScan(scan: ScanResult): Tip[] {
     tips.push({
       id: 'bridge',
       tone: 'idea',
-      title: 'Между комфортом и потолком пусто',
-      body: `Комфорт заканчивается на ${fmtNum(comfort, 1)}★, а дальше сразу ${fmtNum(hard, 1)}★. Возьми две-три карты ровно в середине, без прыжка через ползвезды.`,
-      action: { label: 'подобрать карты', tab: 'maps' },
+      title: t('Между комфортом и потолком пусто'),
+      body: t(
+        'Комфорт заканчивается на {comfort}★, а дальше сразу {hard}★. Возьми две-три карты ровно в середине, без прыжка через ползвезды.',
+        { comfort: fmtNum(comfort, 1), hard: fmtNum(hard, 1) },
+      ),
+      action: { label: t('подобрать карты'), tab: 'maps' },
     });
   }
 
@@ -121,8 +146,11 @@ function fromScan(scan: ScanResult): Tip[] {
     tips.push({
       id: 'drain',
       tone: 'warn',
-      title: 'Длинные карты проседают',
-      body: `На картах длиннее ${fmtTime(drain.cut * 1000)} точность ниже на ${fmtNum(Math.abs(drain.delta), 1)} п.п. Одна длинная в конце сессии полезнее пяти коротких.`,
+      title: t('Длинные карты проседают'),
+      body: t(
+        'На картах длиннее {time} точность ниже на {delta} п.п. Одна длинная в конце сессии полезнее пяти коротких.',
+        { time: fmtTime(drain.cut * 1000), delta: fmtNum(Math.abs(drain.delta), 1) },
+      ),
     });
   }
 
@@ -131,8 +159,11 @@ function fromScan(scan: ScanResult): Tip[] {
     tips.push({
       id: 'ar',
       tone: 'warn',
-      title: 'Высокий AR не читается',
-      body: `Выше AR ${fmtNum(ar.cut, 1)} теряешь ${fmtNum(Math.abs(ar.delta), 1)} п.п. Добавь в разминку одну карту на AR ${fmtNum(ar.cut + 0.5, 1)} — глазам нужен запас, а не рывок.`,
+      title: t('Высокий AR не читается'),
+      body: t(
+        'Выше AR {cut} теряешь {delta} п.п. Добавь в разминку одну карту на AR {next} — глазам нужен запас, а не рывок.',
+        { cut: fmtNum(ar.cut, 1), delta: fmtNum(Math.abs(ar.delta), 1), next: fmtNum(ar.cut + 0.5, 1) },
+      ),
     });
   }
 
@@ -141,8 +172,15 @@ function fromScan(scan: ScanResult): Tip[] {
     tips.push({
       id: 'bpm',
       tone: 'warn',
-      title: 'На скорости сыпется',
-      body: `После ${Math.round(bpm.cut)} BPM точность падает на ${fmtNum(Math.abs(bpm.delta), 1)} п.п. Потренируй ${Math.round(bpm.cut) - 10} BPM с запасом: скорость приходит от расслабленной руки, а не от силы.`,
+      title: t('На скорости сыпется'),
+      body: t(
+        'После {bpm} BPM точность падает на {delta} п.п. Потренируй {slow} BPM с запасом: скорость приходит от расслабленной руки, а не от силы.',
+        {
+          bpm: Math.round(bpm.cut),
+          delta: fmtNum(Math.abs(bpm.delta), 1),
+          slow: Math.round(bpm.cut) - 10,
+        },
+      ),
     });
   }
 
@@ -150,18 +188,25 @@ function fromScan(scan: ScanResult): Tip[] {
     tips.push({
       id: 'zero-miss',
       tone: 'idea',
-      title: 'Комбо рвётся',
-      body: `Без единого промаха проходит ${fmtNum(s.zeroMiss, 0)}% плеев. Начни сессию с трёх карт, где можешь пройти чисто, и только потом лезь выше.`,
+      title: t('Комбо рвётся'),
+      body: t(
+        'Без единого промаха проходит {zero}% плеев. Начни сессию с трёх карт, где можешь пройти чисто, и только потом лезь выше.',
+        { zero: fmtNum(s.zeroMiss, 0) },
+      ),
     });
   }
 
   if (scan.playsPerMap >= 3) {
+    const perMap = Math.round(scan.playsPerMap);
     tips.push({
       id: 'habit',
       tone: 'good',
-      title: 'Ты не прыгаешь по картам',
-      body: `В среднем ${Math.round(scan.playsPerMap)} ${plural(Math.round(scan.playsPerMap), 'плей', 'плея', 'плеев')} на карту. Для чтения это хорошо. Раз в сессию всё равно бери карту, которую видишь впервые.`,
-      action: { label: 'найти новое', tab: 'maps' },
+      title: t('Ты не прыгаешь по картам'),
+      body: t(
+        'В среднем {plays} {word} на карту. Для чтения это хорошо. Раз в сессию всё равно бери карту, которую видишь впервые.',
+        { plays: perMap, word: plural(perMap, 'плей', 'плея', 'плеев') },
+      ),
+      action: { label: t('найти новое'), tab: 'maps' },
     });
   }
 
@@ -170,9 +215,13 @@ function fromScan(scan: ScanResult): Tip[] {
     tips.push({
       id: 'best',
       tone: 'good',
-      title: 'Лучший плей',
-      body: `${best.title} [${best.diff}] — ${fmtNum(best.acc, 1)}%. Загляни в разбор: там видно, на чём именно держится точность.`,
-      action: { label: 'открыть разбор', tab: 'plays' },
+      title: t('Лучший плей'),
+      body: t('{title} [{diff}] — {acc}%. Загляни в разбор: там видно, на чём именно держится точность.', {
+        title: best.title,
+        diff: best.diff,
+        acc: fmtNum(best.acc, 1),
+      }),
+      action: { label: t('открыть разбор'), tab: 'plays' },
     });
   }
 
@@ -181,8 +230,11 @@ function fromScan(scan: ScanResult): Tip[] {
     tips.push({
       id: 'target',
       tone: 'idea',
-      title: 'Цель на сегодня',
-      body: `Средняя точность ${fmtNum(scan.avgAcc, 1)}%. Держи на комфорте ${target}% и не трогай сложность, пока цифра не станет скучной.`,
+      title: t('Цель на сегодня'),
+      body: t(
+        'Средняя точность {acc}%. Держи на комфорте {target}% и не трогай сложность, пока цифра не станет скучной.',
+        { acc: fmtNum(scan.avgAcc, 1), target },
+      ),
     });
   }
 
@@ -197,5 +249,5 @@ export function buildTips(boot: Bootstrap | null, at = Date.now()): Tip[] {
   const ordered = (list: Tip[]) => [...list].sort((a, b) => stableHash(a.id + key) - stableHash(b.id + key));
   // Personal tips first, general ones after them: the player should not get
   // generic advice while the database already knows something specific.
-  return base.length ? [...ordered(base), ...ordered(generalTips)] : ordered(generalTips);
+  return base.length ? [...ordered(base), ...ordered(generalTips())] : ordered(generalTips());
 }

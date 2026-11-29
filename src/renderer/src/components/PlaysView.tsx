@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { Bootstrap, FreshPlay, ScanBucket, ScanPlay, ScanResult } from '../types';
 import { accTone, fmtNum, fmtTime, plural } from '../utils';
+import { locale, useT } from '../i18n';
 import { IconArrowRight, IconClose, IconRefresh, IconSpark, IconStar, IconTarget } from './Icons';
 import { PreviewButton } from './Preview';
 import { ReplayCard } from './ReplayCard';
@@ -34,9 +35,11 @@ const MOD_LABEL: Record<string, string> = {
   PF: 'PF',
 };
 
-function when(at: number): string {
-  if (!at) return 'только что';
-  return new Date(at).toLocaleString('ru-RU', {
+type T = ReturnType<typeof useT>;
+
+function when(at: number, t: T): string {
+  if (!at) return t('только что');
+  return new Date(at).toLocaleString(locale(), {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',
@@ -69,60 +72,85 @@ interface Verdict {
   advice: string;
 }
 
-function verdictFor(play: ScanPlay, expected: number | null, repeated: number): Verdict {
+function verdictFor(play: ScanPlay, expected: number | null, repeated: number, t: T): Verdict {
   const delta = expected == null ? null : play.acc - expected;
 
   if (play.miss >= 5) {
     return {
       tone: 'bad',
-      title: 'миссы съели карту',
-      text: `Промахов ${play.miss}. При такой точности ${fmtNum(play.acc, 2)}% комбо рвётся постоянно, и pp уходит в ноль.`,
-      advice:
+      title: t('миссы съели карту'),
+      text: t('Промахов {n}. При такой точности {acc}% комбо рвётся постоянно, и pp уходит в ноль.', {
+        n: play.miss,
+        acc: fmtNum(play.acc, 2),
+      }),
+      advice: t(
         'Скинь 0.2–0.3★ и сыграй эту же карту на чистоту. Один прогон без миссов даст больше, чем пять с промахами.',
+      ),
     };
   }
 
   if (delta != null && delta >= 1.5 && play.miss === 0) {
     return {
       tone: 'good',
-      title: 'сильнее обычного',
-      text: `Точность ${fmtNum(play.acc, 2)}% — на ${fmtNum(delta, 1)} пункта выше твоего обычного уровня на ${fmtNum(play.stars ?? 0, 1)}★.`,
-      advice: 'Закрепляй: сыграй её ещё 2–3 раза, пока результат стабильный. Потом можно шагнуть на +0.2★.',
+      title: t('сильнее обычного'),
+      text: t('Точность {acc}% — на {delta} пункта выше твоего обычного уровня на {stars}★.', {
+        acc: fmtNum(play.acc, 2),
+        delta: fmtNum(delta, 1),
+        stars: fmtNum(play.stars ?? 0, 1),
+      }),
+      advice: t('Закрепляй: сыграй её ещё 2–3 раза, пока результат стабильный. Потом можно шагнуть на +0.2★.'),
     };
   }
 
   if (delta != null && delta <= -1.5) {
     return {
       tone: 'bad',
-      title: 'ниже твоего уровня',
-      text: `Точность ${fmtNum(play.acc, 2)}% — на ${fmtNum(Math.abs(delta), 1)} пункта ниже обычного.`,
+      title: t('ниже твоего уровня'),
+      text: t('Точность {acc}% — на {delta} пункта ниже обычного.', {
+        acc: fmtNum(play.acc, 2),
+        delta: fmtNum(Math.abs(delta), 1),
+      }),
       advice:
         play.miss > 0
-          ? 'Сначала убери промахи: играй медленнее по рукам, а не по глазам. Карта пока не твоя.'
-          : 'Скорее всего устал или карта неудобная по ритму. Вернись к ней в начале сессии, на свежих руках.',
+          ? t('Сначала убери промахи: играй медленнее по рукам, а не по глазам. Карта пока не твоя.')
+          : t('Скорее всего устал или карта неудобная по ритму. Вернись к ней в начале сессии, на свежих руках.'),
     };
   }
 
   if (play.miss > 0) {
     return {
       tone: 'ok',
-      title: 'почти, но промахи',
-      text: `Точность ${fmtNum(play.acc, 2)}% держится, но ${play.miss} ${plural(play.miss, 'промах', 'промаха', 'промахов')} ${play.miss === 1 ? 'ломает' : 'ломают'} комбо.`,
-      advice: 'Найди место, где сыпешься: обычно это самый плотный участок. Прогони карту в редакторе или на 0.9x.',
+      title: t('почти, но промахи'),
+      text:
+        play.miss === 1
+          ? t('Точность {acc}% держится, но {n} {misses} ломает комбо.', {
+              acc: fmtNum(play.acc, 2),
+              n: play.miss,
+              misses: plural(play.miss, 'промах', 'промаха', 'промахов'),
+            })
+          : t('Точность {acc}% держится, но {n} {misses} ломают комбо.', {
+              acc: fmtNum(play.acc, 2),
+              n: play.miss,
+              misses: plural(play.miss, 'промах', 'промаха', 'промахов'),
+            }),
+      advice: t('Найди место, где сыпешься: обычно это самый плотный участок. Прогони карту в редакторе или на 0.9x.'),
     };
   }
 
   return {
     tone: 'ok',
-    title: 'ровно, в своём коридоре',
+    title: t('ровно, в своём коридоре'),
     text:
       expected == null
-        ? `Точность ${fmtNum(play.acc, 2)}%, промахов нет.`
-        : `Точность ${fmtNum(play.acc, 2)}% при обычных ${fmtNum(expected, 1)}% на этой сложности.`,
+        ? t('Точность {acc}%, промахов нет.', { acc: fmtNum(play.acc, 2) })
+        : t('Точность {acc}% при обычных {expected}% на этой сложности.', {
+            acc: fmtNum(play.acc, 2),
+            expected: fmtNum(expected, 1),
+          }),
     advice:
       repeated > 15
-        ? 'Ты играешь её часто. Попробуй соседнюю карту того же маппера — навык перенесётся, а свежесть вернётся.'
-        : 'Это рабочий результат. Чтобы росло, добавь чуть больше скорости или длины, а не сложности.',
+        ? t('Ты играешь её часто. Попробуй соседнюю карту того же маппера — навык перенесётся, а свежесть вернётся.')
+        : t('Это рабочий результат. Чтобы росло, добавь чуть больше скорости или длины, а не сложности.'),
   };
 }
 
@@ -132,33 +160,42 @@ function goalAcc(play: ScanPlay, expected: number | null): number {
 }
 
 /** Three concrete things to try on the next run. Deterministic, same numbers as the verdict. */
-function nextSteps(play: ScanPlay, expected: number | null): string[] {
+function nextSteps(play: ScanPlay, expected: number | null, t: T): string[] {
   const stars = play.stars ?? 3.5;
 
   if (play.miss > 0) {
     return [
-      `Сбрось до ${fmtNum(Math.max(1.5, stars - 0.3), 1)}★ — на этой сложности миссы ещё лезут.`,
-      `Цель — ноль промахов и ${fmtNum(Math.min(99.5, Math.max(play.acc + 2, expected ?? play.acc + 2)), 1)}% точности.`,
-      'Три карты подряд без миссов, и только потом возвращайся сюда.',
+      t('Сбрось до {stars}★ — на этой сложности миссы ещё лезут.', {
+        stars: fmtNum(Math.max(1.5, stars - 0.3), 1),
+      }),
+      t('Цель — ноль промахов и {acc}% точности.', {
+        acc: fmtNum(Math.min(99.5, Math.max(play.acc + 2, expected ?? play.acc + 2)), 1),
+      }),
+      t('Три карты подряд без миссов, и только потом возвращайся сюда.'),
     ];
   }
 
   if (play.acc < 95) {
     return [
-      'Комбо чистое — не хватает ритма. Слушай бит, а не смотри на круги.',
-      `Держи ${fmtNum(Math.min(99.5, play.acc + 1.5), 1)}% — это уже следующий уровень.`,
-      'Одна карта на +0.2★ за сессию, без спешки.',
+      t('Комбо чистое — не хватает ритма. Слушай бит, а не смотри на круги.'),
+      t('Держи {acc}% — это уже следующий уровень.', {
+        acc: fmtNum(Math.min(99.5, play.acc + 1.5), 1),
+      }),
+      t('Одна карта на +0.2★ за сессию, без спешки.'),
     ];
   }
 
   return [
-    `Держи эту же карту — ${fmtNum(Math.min(99.5, play.acc + 1), 1)}% уже рядом.`,
-    'Добавь одну карту на +0.2★: комбо и точность держатся.',
-    'Не гонись за pp — сначала стабильность на этой сложности.',
+    t('Держи эту же карту — {acc}% уже рядом.', {
+      acc: fmtNum(Math.min(99.5, play.acc + 1), 1),
+    }),
+    t('Добавь одну карту на +0.2★: комбо и точность держатся.'),
+    t('Не гонись за pp — сначала стабильность на этой сложности.'),
   ];
 }
 
 export function PlaysView({ boot, fresh, focus, onScan }: Props) {
+  const t = useT();
   const scan = boot.scan;
   const [picked, setPicked] = useState<{ id: number; at: number } | null>(null);
   const [mapNote, setMapNote] = useState('');
@@ -245,14 +282,19 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
     const drop = accNow != null && accBefore != null ? accBefore - accNow : 0;
     const urRise = urNow != null && urBefore != null ? urNow - urBefore : 0;
     if (drop < 1.5 && urRise < 8) return null;
-    return {
-      drop,
-      urRise,
-      text: `последние пять заходов: точность ${drop >= 0.1 ? `−${fmtNum(drop, 1)} п.п.` : 'почти та же'}, ${
-        urRise >= 1 ? `UR +${fmtNum(urRise, 0)}` : 'UR без роста'
-      }. Похоже, руки забились или пошел тильт. Перерыв 10 минут или карта полегче — вернёмся свежими.`,
-    };
+    return { drop, urRise };
   }, [scan?.playLog]);
+
+  const fatigueText = fatigue
+    ? t(
+        'последние пять заходов: {acc}, {ur}. Похоже, руки забились или пошел тильт. Перерыв 10 минут или карта полегче — вернёмся свежими.',
+        {
+          acc:
+            fatigue.drop >= 0.1 ? t('точность −{n} п.п.', { n: fmtNum(fatigue.drop, 1) }) : t('точность почти та же'),
+          ur: fatigue.urRise >= 1 ? `UR +${fmtNum(fatigue.urRise, 0)}` : t('UR без роста'),
+        },
+      )
+    : null;
 
   // «Открыть разбор» from the results screen should land on that run, not on
   // whatever happened to be selected last. Selection itself is derived above;
@@ -271,10 +313,10 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
       <div className="bd fade-in">
         <div className="card maps-empty">
           <IconTarget size={22} />
-          <b>Пока нечего разбирать</b>
-          <p className="note">Сначала прочитай базу osu! — тогда появятся последние игры.</p>
+          <b>{t('Пока нечего разбирать')}</b>
+          <p className="note">{t('Сначала прочитай базу osu! — тогда появятся последние игры.')}</p>
           <button className="btn" onClick={onScan}>
-            сканировать
+            {t('сканировать')}
           </button>
         </div>
       </div>
@@ -286,26 +328,26 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
       <div className="bd fade-in">
         <div className="card maps-empty">
           <IconTarget size={22} />
-          <b>Игр пока нет</b>
-          <p className="note">Сыграй пару карт, и здесь появятся разборы последних десяти.</p>
+          <b>{t('Игр пока нет')}</b>
+          <p className="note">{t('Сыграй пару карт, и здесь появятся разборы последних десяти.')}</p>
         </div>
       </div>
     );
   }
 
   const expected = expectedAcc(scan.buckets, selected?.stars ?? null);
-  const verdict = selected ? verdictFor(selected, expected, meta?.plays ?? 0) : null;
+  const verdict = selected ? verdictFor(selected, expected, meta?.plays ?? 0, t) : null;
 
   return (
     <div className="bd fade-in">
       <div className="bd-head">
         <div>
-          <div className="card-title">разборы игр</div>
+          <div className="card-title">{t('разборы игр')}</div>
           <div className="maps-stats">
             <span>
-              последние <b>{recent.length}</b> {plural(recent.length, 'игра', 'игры', 'игр')}
+              {t('последние')} <b>{recent.length}</b> {plural(recent.length, 'игра', 'игры', 'игр')}
             </span>
-            <span>{showFresh ? 'свежая — уже из tosu' : 'без ИИ, только цифры'}</span>
+            <span>{showFresh ? t('свежая — уже из tosu') : t('без ИИ, только цифры')}</span>
           </div>
         </div>
       </div>
@@ -314,7 +356,7 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
         <AnimatePresence>
           {fatigue && !fatigueHidden && (
             <motion.div
-              key={fatigue.text}
+              key={fatigueText}
               className="card bd-fatigue"
               initial={{ opacity: 0, y: 48 }}
               animate={{ opacity: 1, y: 0 }}
@@ -323,13 +365,13 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
             >
               <IconRefresh size={15} />
               <div className="bd-fatigue-text">
-                <b>привал, а не героизм</b>
-                <p>{fatigue.text}</p>
+                <b>{t('привал, а не героизм')}</b>
+                <p>{fatigueText}</p>
               </div>
               <button
                 className="bd-fatigue-close"
-                aria-label="скрыть подсказку"
-                title="скрыть"
+                aria-label={t('скрыть подсказку')}
+                title={t('скрыть')}
                 onClick={() => {
                   fatigueDismissed = true;
                   setFatigueHidden(true);
@@ -357,7 +399,7 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
               <div className="bd-row-main">
                 <b>{play.title}</b>
                 <span>
-                  {play.artist || 'карта не в базе'}
+                  {play.artist || t('карта не в базе')}
                   {play.diff ? ` · [${play.diff}]` : ''}
                 </span>
               </div>
@@ -368,7 +410,7 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
                   {play.miss > 0 ? `${play.miss} miss` : 'FC'}
                 </span>
               </div>
-              <div className="bd-row-time">{when(play.at)}</div>
+              <div className="bd-row-time">{when(play.at, t)}</div>
             </button>
           ))}
         </div>
@@ -379,7 +421,7 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
               <div className="bd-title-wrap">
                 <div className="bd-title">{selected.title}</div>
                 <div className="bd-sub">
-                  {selected.artist || 'карта не в базе'}
+                  {selected.artist || t('карта не в базе')}
                   {selected.diff ? ` · [${selected.diff}]` : ''}
                   {selected.mapper ? ` · ${selected.mapper}` : ''}
                 </div>
@@ -389,16 +431,21 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
                   {meta && <span>AR {fmtNum(meta.ar, 1)}</span>}
                   <span>{modsText(selected.mods)}</span>
                   <span>
-                    {meta?.plays ? `${meta.plays} ${plural(meta.plays, 'раз', 'раза', 'раз')}` : 'первый раз'}
+                    {meta?.plays
+                      ? t('{n} {times}', {
+                          n: meta.plays,
+                          times: plural(meta.plays, 'раз', 'раза', 'раз'),
+                        })
+                      : t('первый раз')}
                   </span>
                 </div>
               </div>
               <div className="bd-actions">
-                <PreviewButton setId={meta?.setId ?? 0} size={12} label="трек" />
+                <PreviewButton setId={meta?.setId ?? 0} size={12} label={t('трек')} />
                 <button
                   className="btn ghost bd-open"
                   disabled={!selected.id || opening}
-                  title={selected.id ? 'Открыть карту в osu!' : 'Карты нет в базе osu! — открывать нечего'}
+                  title={selected.id ? t('Открыть карту в osu!') : t('Карты нет в базе osu! — открывать нечего')}
                   onClick={() => {
                     if (!selected.id || opening) return;
                     setMapNote('');
@@ -409,7 +456,7 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
                     });
                   }}
                 >
-                  <IconArrowRight size={14} /> {opening ? 'открываю…' : 'в osu!'}
+                  <IconArrowRight size={14} /> {opening ? t('открываю…') : t('в osu!')}
                 </button>
               </div>
             </div>
@@ -436,14 +483,14 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
                     {selected.acc >= expected ? '+' : ''}
                     {fmtNum(selected.acc - expected, 1)}
                   </b>
-                  <span>п.п. к обычному</span>
+                  <span>{t('п.п. к обычному')}</span>
                 </motion.div>
               )}
             </div>
 
             <div className="bd-metrics">
               <div className="bd-metric acc">
-                <span>точность</span>
+                <span>{t('точность')}</span>
                 <b>
                   {fmtNum(selected.acc, 2)}
                   <i>%</i>
@@ -453,20 +500,25 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
                 </div>
               </div>
               <div className="bd-metric">
-                <span>промахи</span>
+                <span>{t('промахи')}</span>
                 <b>{selected.miss}</b>
-                <em>{selected.miss === 0 ? 'чисто' : 'рвут комбо'}</em>
+                <em>{selected.miss === 0 ? t('чисто') : t('рвут комбо')}</em>
               </div>
               <div className="bd-metric">
-                <span>комбо</span>
+                <span>{t('комбо')}</span>
                 <b>{selected.combo}</b>
                 <em>{modsText(selected.mods)}</em>
               </div>
               <div className="bd-metric">
-                <span>длина</span>
+                <span>{t('длина')}</span>
                 <b>{meta ? fmtTime(meta.drainTime * 1000) : '—'}</b>
                 <em>
-                  {meta?.plays ? `играл ${meta.plays} ${plural(meta.plays, 'раз', 'раза', 'раз')}` : 'первый раз'}
+                  {meta?.plays
+                    ? t('играл {n} {times}', {
+                        n: meta.plays,
+                        times: plural(meta.plays, 'раз', 'раза', 'раз'),
+                      })
+                    : t('первый раз')}
                 </em>
               </div>
             </div>
@@ -475,22 +527,22 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
               <div className="bd-compare">
                 <div className="bd-compare-head">
                   <IconRefresh size={13} />
-                  <b>сравнение с собой</b>
-                  <span>прошлый заход · {when(previous.at)}</span>
+                  <b>{t('сравнение с собой')}</b>
+                  <span>{t('прошлый заход · {when}', { when: when(previous.at, t) })}</span>
                 </div>
                 <div className="bd-compare-grid">
                   <div>
-                    <span>точность</span>
+                    <span>{t('точность')}</span>
                     <b className={selected.acc >= previous.acc ? 'up' : 'down'}>
                       {selected.acc >= previous.acc ? '+' : ''}
-                      {fmtNum(selected.acc - previous.acc, 2)} п.п.
+                      {fmtNum(selected.acc - previous.acc, 2)} {t('п.п.')}
                     </b>
                     <em>
                       {fmtNum(previous.acc, 2)}% → {fmtNum(selected.acc, 2)}%
                     </em>
                   </div>
                   <div>
-                    <span>промахи</span>
+                    <span>{t('промахи')}</span>
                     <b className={selected.miss <= previous.miss ? 'up' : 'down'}>
                       {selected.miss <= previous.miss ? '−' : '+'}
                       {Math.abs(selected.miss - previous.miss)}
@@ -500,7 +552,7 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
                     </em>
                   </div>
                   <div>
-                    <span>комбо</span>
+                    <span>{t('комбо')}</span>
                     <b className={selected.combo >= previous.combo ? 'up' : 'down'}>
                       {selected.combo >= previous.combo ? '+' : ''}
                       {selected.combo - previous.combo}
@@ -510,19 +562,21 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
                     </em>
                   </div>
                   <div>
-                    <span>моды</span>
+                    <span>{t('моды')}</span>
                     <b>{modsText(selected.mods)}</b>
-                    <em>было {modsText(previous.mods)}</em>
+                    <em>{t('было {mods}', { mods: modsText(previous.mods) })}</em>
                   </div>
                 </div>
                 <p>
                   {selected.acc - previous.acc >= 0.25 && selected.miss <= previous.miss
-                    ? 'Вот это и есть рост: точность выше, промахов не стало больше. Закрепи ещё парой заходов.'
+                    ? t('Вот это и есть рост: точность выше, промахов не стало больше. Закрепи ещё парой заходов.')
                     : selected.acc - previous.acc >= 0.25
-                      ? 'Точность выросла, но промахи съели часть выгоды. Сначала чистое комбо, потом снова эта карта.'
+                      ? t(
+                          'Точность выросла, но промахи съели часть выгоды. Сначала чистое комбо, потом снова эта карта.',
+                        )
                       : selected.acc - previous.acc <= -0.25
-                        ? 'В этот раз просела точность. Сравни моды и усталость — карта та же, значит дело в заходе.'
-                        : 'Почти то же самое. Такое бывает, когда карта уже освоена и потолок рядом.'}
+                        ? t('В этот раз просела точность. Сравни моды и усталость — карта та же, значит дело в заходе.')
+                        : t('Почти то же самое. Такое бывает, когда карта уже освоена и потолок рядом.')}
                 </p>
               </div>
             )}
@@ -531,12 +585,16 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
               <div className="bd-shadow">
                 <IconStar size={13} />
                 <div>
-                  <b>теневой соперник</b>
+                  <b>{t('теневой соперник')}</b>
                   <p>
-                    Лучший локальный результат на этой карте: <strong>{fmtNum(bestEver.acc, 2)}%</strong> ·{' '}
-                    {bestEver.miss} {plural(bestEver.miss, 'промах', 'промаха', 'промахов')} · {modsText(bestEver.mods)}{' '}
-                    · {when(bestEver.at)}. Сейчас {selected.acc >= bestEver.acc ? '+' : ''}
-                    {fmtNum(selected.acc - bestEver.acc, 2)} п.п. к нему.
+                    {t('Лучший локальный результат на этой карте:')} <strong>{fmtNum(bestEver.acc, 2)}%</strong>{' '}
+                    {t('· {n} {misses} · {mods} · {when}. Сейчас {delta} п.п. к нему.', {
+                      n: bestEver.miss,
+                      misses: plural(bestEver.miss, 'промах', 'промаха', 'промахов'),
+                      mods: modsText(bestEver.mods),
+                      when: when(bestEver.at, t),
+                      delta: `${selected.acc >= bestEver.acc ? '+' : ''}${fmtNum(selected.acc - bestEver.acc, 2)}`,
+                    })}
                   </p>
                 </div>
               </div>
@@ -545,11 +603,13 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
             <div className="bd-next">
               <div className="bd-next-head">
                 <IconTarget size={13} />
-                <b>следующая попытка</b>
-                <span className="bd-next-goal">цель {fmtNum(goalAcc(selected, expected), 1)}%</span>
+                <b>{t('следующая попытка')}</b>
+                <span className="bd-next-goal">
+                  {t('цель {acc}%', { acc: fmtNum(goalAcc(selected, expected), 1) })}
+                </span>
               </div>
               <ol>
-                {nextSteps(selected, expected).map((step) => (
+                {nextSteps(selected, expected, t).map((step) => (
                   <li key={step}>{step}</li>
                 ))}
               </ol>
@@ -558,8 +618,9 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
             <div className="bd-see">
               <IconStar size={12} />
               <p>
-                Этот разбор считает точность, промахи и комбо по сорингам osu!. Паттерны карты и тайминги нажатий
-                смотрит разбор файла .osr ниже — это две разные вещи.
+                {t(
+                  'Этот разбор считает точность, промахи и комбо по сорингам osu!. Паттерны карты и тайминги нажатий смотрит разбор файла .osr ниже — это две разные вещи.',
+                )}
               </p>
             </div>
           </div>
@@ -568,11 +629,12 @@ export function PlaysView({ boot, fresh, focus, onScan }: Props) {
 
       <section className="bd-replay-section">
         <div className="section-title">
-          <IconStar size={13} /> файл реплея .osr
+          <IconStar size={13} /> {t('файл реплея .osr')}
         </div>
         <p className="section-note">
-          Это отдельный разбор по файлу из папки Replays: тапы, стримы и аим. Выше — разбор твоей игры по цифрам, и это
-          разные вещи.
+          {t(
+            'Это отдельный разбор по файлу из папки Replays: тапы, стримы и аим. Выше — разбор твоей игры по цифрам, и это разные вещи.',
+          )}
         </p>
         <ReplayCard />
       </section>

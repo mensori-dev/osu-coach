@@ -1,0 +1,49 @@
+name: Bug report
+description: Something in osu! coach does not work as expected
+title: 'osu! coach: '
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please keep it about the app. Do not paste API keys, your nickname or full paths.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you got instead.
+      placeholder: Opened Plan, pressed rebuild, the page stayed empty.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Shown in Settings, for example 0.7.0.
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 24H2
+    validations:
+      required: true
+  - type: dropdown
+    id: tosu
+    attributes:
+      label: Was tosu connected?
+      options:
+        - Connected
+        - Not running
+        - Running but not connected
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or logs
+      description: Drag images here. The manual profile export has no API secret in it.
+    validations:
+      required: false

@@ -1,6 +1,7 @@
 import type { CampaignState } from './types';
 import { bridge } from './hooks';
 import { fmtNum, fmtSpan, plural } from './utils';
+import { locale, t } from './i18n';
 
 /** A PNG card for Discord/Telegram: the seven covers and the honest numbers. */
 
@@ -70,10 +71,10 @@ export async function buildShareCard(campaign: CampaignState): Promise<ShareCard
 
   ctx.font = '600 30px Inter, Segoe UI, sans-serif';
   ctx.fillStyle = '#ff9cc7';
-  ctx.fillText('osu! coach · забег', 72, 96);
+  ctx.fillText(t('osu! coach · забег'), 72, 96);
   ctx.font = '400 22px Inter, Segoe UI, sans-serif';
   ctx.fillStyle = '#9d95b2';
-  ctx.fillText('без ИИ, только твои цифры', 72, 132);
+  ctx.fillText(t('без ИИ, только твои цифры'), 72, 132);
 
   const tileW = 216;
   const tileH = 126;
@@ -130,7 +131,7 @@ export async function buildShareCard(campaign: CampaignState): Promise<ShareCard
   ctx.fillText(String(stages.length), 640, 690);
   ctx.font = '500 22px Inter, Segoe UI, sans-serif';
   ctx.fillStyle = '#9d95b2';
-  ctx.fillText('этапов закрыто', 540, 730);
+  ctx.fillText(t('этапов закрыто'), 540, 730);
   ctx.textAlign = 'left';
 
   const bests = stages
@@ -157,12 +158,12 @@ export async function buildShareCard(campaign: CampaignState): Promise<ShareCard
   const span = first ? Math.max(0, last - first) : 0;
 
   const stats: { label: string; value: string }[] = [
-    { label: 'средняя точность', value: `${fmtNum(avgAcc, 2)}%` },
-    { label: 'прибавка к первой', value: `${delta >= 0 ? '+' : ''}${fmtNum(delta, 1)} п.п.` },
-    { label: 'сильнейшая карта', value: strong ? `${fmtNum(strong.acc, 2)}%` : '—' },
-    { label: 'промахов за забег', value: String(misses) },
-    { label: 'попыток', value: String(attempts) },
-    { label: 'времени', value: fmtSpan(span) },
+    { label: t('средняя точность'), value: `${fmtNum(avgAcc, 2)}%` },
+    { label: t('прибавка к первой'), value: `${delta >= 0 ? '+' : ''}${fmtNum(delta, 1)} ${t('п.п.')}` },
+    { label: t('сильнейшая карта'), value: strong ? `${fmtNum(strong.acc, 2)}%` : '—' },
+    { label: t('промахов за забег'), value: String(misses) },
+    { label: t('попыток'), value: String(attempts) },
+    { label: t('времени'), value: fmtSpan(span) },
   ];
 
   stats.forEach((stat, index) => {
@@ -187,11 +188,17 @@ export async function buildShareCard(campaign: CampaignState): Promise<ShareCard
 
   ctx.font = '400 20px Inter, Segoe UI, sans-serif';
   ctx.fillStyle = '#9d95b2';
-  ctx.fillText(`${new Date().toLocaleDateString('ru-RU')} · github.com/mensori-dev/osu-coach`, 72, 1300);
+  ctx.fillText(`${new Date().toLocaleDateString(locale())} · github.com/mensori-dev/osu-coach`, 72, 1300);
 
   const text = [
-    `osu! coach — забег ${done}/${stages.length}`,
-    `${fmtNum(avgAcc, 2)}% средняя точность · ${misses} ${plural(misses, 'промах', 'промаха', 'промахов')} · ${attempts} ${plural(attempts, 'попытка', 'попытки', 'попыток')}`,
+    t('osu! coach — забег {done}/{total}', { done, total: stages.length }),
+    t('{acc}% средняя точность · {misses} {missWord} · {attempts} {attWord}', {
+      acc: fmtNum(avgAcc, 2),
+      misses,
+      missWord: plural(misses, 'промах', 'промаха', 'промахов'),
+      attempts,
+      attWord: plural(attempts, 'попытка', 'попытки', 'попыток'),
+    }),
     stages.map((stage) => stage.map.title).join(' · '),
   ].join('\n');
 

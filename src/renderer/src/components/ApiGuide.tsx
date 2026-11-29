@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { bridge } from '../hooks';
+import { useT } from '../i18n';
 import { IconCheck, IconExternal, IconRefresh } from './Icons';
 
 const OAUTH_URL = 'https://osu.ppy.sh/home/account/edit#new-oauth-application';
 
 /** Three concrete steps to get personal osu! API keys, without sharing ours. */
 export function ApiGuide({ compact = false }: { compact?: boolean }) {
+  const t = useT();
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -17,12 +19,12 @@ export function ApiGuide({ compact = false }: { compact?: boolean }) {
       setNote(
         result.status.configured
           ? result.status.error
-            ? `Ключи есть, но osu! не ответил: ${result.status.error}`
-            : 'Подключено. Новые карты появятся через пару секунд.'
-          : 'Ключи пока не найдены. Проверь, что сохранил их в Настройках.',
+            ? t('Ключи есть, но osu! не ответил: {error}', { error: result.status.error })
+            : t('Подключено. Новые карты появятся через пару секунд.')
+          : t('Ключи пока не найдены. Проверь, что сохранил их в Настройках.'),
       );
     } catch (err) {
-      setNote(`Проверка не вышла: ${err instanceof Error ? err.message : String(err)}`);
+      setNote(t('Проверка не вышла: {error}', { error: err instanceof Error ? err.message : String(err) }));
     } finally {
       setBusy(false);
     }
@@ -32,33 +34,38 @@ export function ApiGuide({ compact = false }: { compact?: boolean }) {
     <div className={'api-guide' + (compact ? ' compact' : '')}>
       <div className="api-guide-head">
         <IconCheck size={14} />
-        <b>Новые карты заработают после трёх шагов</b>
+        <b>{t('Новые карты заработают после трёх шагов')}</b>
       </div>
       <ol>
         <li>
-          Открой{' '}
+          {t('Открой')}{' '}
           <button className="link-btn" onClick={() => void bridge.openExternal(OAUTH_URL)}>
-            страницу OAuth-приложений osu! <IconExternal size={11} />
+            {t('страницу OAuth-приложений osu!')} <IconExternal size={11} />
           </button>
           .
         </li>
-        <li>Создай приложение: имя любое, Callback URL оставь пустым. Вход через аккаунт нам не нужен.</li>
         <li>
-          Скопируй <b>Client ID</b> и <b>Client Secret</b> в Настройки, нажми «сохранить ключи» и проверь здесь.
+          {t('Создай приложение, имя любое. Callback URL можно оставить пустым, а если форма требует значение —')}{' '}
+          <code>http://localhost</code>. {t('Вход через аккаунт не нужен.')}
+        </li>
+        <li>
+          {t('Скопируй')} <b>Client ID</b> {t('и')} <b>Client Secret</b>{' '}
+          {t('в Настройки, нажми «сохранить ключи» и проверь здесь.')}
         </li>
       </ol>
       <div className="api-guide-actions">
         <button className="btn ghost" onClick={() => void bridge.openExternal(OAUTH_URL)}>
-          <IconExternal size={13} /> открыть страницу ключей
+          <IconExternal size={13} /> {t('открыть страницу ключей')}
         </button>
         <button className="btn" onClick={() => void check()} disabled={busy}>
-          <IconRefresh size={13} /> {busy ? 'проверяю…' : 'проверить подключение'}
+          <IconRefresh size={13} /> {busy ? t('проверяю…') : t('проверить подключение')}
         </button>
       </div>
       {note && <p className="api-guide-note">{note}</p>}
       <p className="note">
-        Секрет остаётся в твоём `settings.json` и никуда не уходит, кроме запросов к официальному API. Не жми «обновить»
-        двадцать раз подряд: osu! просит не больше 60 запросов в минуту.
+        {t(
+          'Секрет остаётся в твоём `settings.json` и никуда не уходит, кроме запросов к официальному API. Не жми «обновить» двадцать раз подряд: osu! просит не больше 60 запросов в минуту.',
+        )}
       </p>
     </div>
   );

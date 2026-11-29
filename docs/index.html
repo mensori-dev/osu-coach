@@ -181,6 +181,40 @@
         color: var(--dim);
       }
 
+      .guard {
+        margin-top: 14px;
+        max-width: 52ch;
+        font-size: 12.5px;
+        line-height: 1.5;
+        color: var(--dim);
+      }
+
+      .lang-switch {
+        display: inline-flex;
+        gap: 2px;
+        padding: 2px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+      }
+
+      .lang-switch button {
+        border: 0;
+        background: none;
+        color: var(--dim);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 650;
+        letter-spacing: 0.04em;
+        padding: 3px 7px;
+        border-radius: 7px;
+        cursor: pointer;
+      }
+
+      .lang-switch button[aria-pressed='true'] {
+        background: rgba(255, 255, 255, 0.09);
+        color: var(--text);
+      }
+
       .shot {
         position: relative;
         border-radius: var(--radius);
@@ -328,8 +362,12 @@
           <span>osu!<em>coach</em></span>
         </div>
         <nav class="head-links">
-          <a href="https://github.com/mensori-dev/osu-coach">исходники</a>
-          <a href="https://github.com/mensori-dev/osu-coach/releases/latest">релизы</a>
+          <a href="https://github.com/mensori-dev/osu-coach" data-i18n="navSource">исходники</a>
+          <a href="https://github.com/mensori-dev/osu-coach/releases/latest" data-i18n="navReleases">релизы</a>
+          <span class="lang-switch" role="group" aria-label="Language">
+            <button type="button" data-lang="ru" aria-pressed="true">RU</button>
+            <button type="button" data-lang="en" aria-pressed="false">EN</button>
+          </span>
         </nav>
       </header>
 
@@ -337,26 +375,40 @@
         <div class="hero">
           <div>
             <span class="eyebrow">osu! stable + tosu</span>
-            <h1>Смотри, где <span>сыпется</span>, пока играешь.</h1>
-            <p class="lead">
+            <h1 data-i18n="h1">Смотри, где <span>сыпется</span>, пока играешь.</h1>
+            <p class="lead" data-i18n="lead">
               Живая точность, разбор последних игр, кривая навыка и забег на вечер. Всё считается по твоим локальным
               скорам: без ИИ, без аккаунта и без телеметрии.
             </p>
             <div class="cta">
-              <a class="btn primary" href="https://github.com/mensori-dev/osu-coach/releases/latest">скачать для Windows</a>
-              <a class="btn ghost" href="https://github.com/mensori-dev/osu-coach#readme">как установить</a>
+              <a
+                class="btn primary"
+                href="https://github.com/mensori-dev/osu-coach/releases/latest"
+                data-i18n="dlWindows"
+                >скачать для Windows</a
+              >
+              <a
+                class="btn ghost"
+                href="https://github.com/mensori-dev/osu-coach#readme"
+                data-i18n="howInstall"
+                >как установить</a
+              >
             </div>
+            <p class="guard" data-i18n="guard">
+              Установщик без цифровой подписи, поэтому Windows может показать SmartScreen. Нажми «Подробнее» →
+              «Выполнить в любом случае»: для открытого проекта это нормально.
+            </p>
             <div class="meta">
-              <span>osu! stable, не lazer</span>
-              <span>tosu на 24050</span>
-              <span>ключи API необязательны</span>
+              <span data-i18n="metaStable">osu! stable, не lazer</span>
+              <span data-i18n="metaTosu">tosu на 24050</span>
+              <span data-i18n="metaApi">ключи API необязательны</span>
             </div>
           </div>
 
           <figure class="shot hero-shot">
             <video
-              src="assets/demo.mp4"
-              poster="assets/demo-poster.jpg"
+              src="assets/demo-20-wide.mp4"
+              poster="assets/demo-20-wide-poster.jpg"
               width="1440"
               height="810"
               autoplay
@@ -364,55 +416,213 @@
               loop
               playsinline
               aria-label="Живой режим: точность, комбо, pp и хит-ошибки"
+              data-i18n-aria="videoLabel"
             ></video>
-            <figcaption>демо-режим: настоящий интерфейс, синтетическая игра · 43 секунды</figcaption>
+            <figcaption data-i18n="videoCaption">демо-режим: настоящий интерфейс, синтетическая игра · 18 секунд</figcaption>
           </figure>
         </div>
 
         <section>
-          <h2>Один заход — и видно, что было не так</h2>
-          <p class="section-note">
+          <h2 data-i18n="h2Run">Один заход — и видно, что было не так</h2>
+          <p class="section-note" data-i18n="noteRun">
             Финал забега считает среднюю точность, чистые карты и слабое место. Оверлей висит поверх osu! и держит цель
             этапа перед глазами.
           </p>
           <div class="gallery">
             <figure class="shot">
-              <img src="assets/finale.png" alt="Финал забега: семь карт, точность и попытки" width="1200" height="760" />
-              <figcaption>финал: карты забега и честные цифры</figcaption>
+              <img
+                src="assets/finale.png"
+                alt="Финал забега: семь карт, точность и попытки"
+                width="1200"
+                height="760"
+                data-i18n-alt="finaleAlt"
+              />
+              <figcaption data-i18n="finaleCap">финал: карты забега и честные цифры</figcaption>
             </figure>
             <figure class="shot">
-              <img src="assets/overlay.png" alt="Оверлей поверх osu!: точность, комбо, pp и цель" width="400" height="184" />
-              <figcaption>оверлей: цель этапа в углу экрана</figcaption>
+              <img
+                src="assets/overlay.png"
+                alt="Оверлей поверх osu!: точность, комбо, pp и цель"
+                width="400"
+                height="184"
+                data-i18n-alt="overlayAlt"
+              />
+              <figcaption data-i18n="overlayCap">оверлей: цель этапа в углу экрана</figcaption>
             </figure>
           </div>
         </section>
 
         <section>
-          <h2>Три шага</h2>
+          <h2 data-i18n="h2Full">Полный тур</h2>
+          <p class="section-note" data-i18n="noteFull">Те же экраны подряд, 34 секунды, без монтажа.</p>
+          <figure class="shot" style="max-width: 960px">
+            <video
+              src="assets/demo.mp4"
+              poster="assets/demo-poster.jpg"
+              width="1440"
+              height="810"
+              controls
+              muted
+              loop
+              playsinline
+              preload="none"
+              aria-label="Полный тур по приложению"
+              data-i18n-aria="fullLabel"
+            ></video>
+            <figcaption data-i18n="fullCap">живой режим, разборы, план, карты, настройки</figcaption>
+          </figure>
+        </section>
+
+        <section>
+          <h2 data-i18n="h2Steps">Три шага</h2>
           <div class="steps">
             <div class="step">
-              <b>Поставь tosu</b>
-              <p>
+              <b data-i18n="step1Title">Поставь tosu</b>
+              <p data-i18n="step1Body">
                 <a href="https://github.com/tosuapp/tosu/releases">tosu</a> читает состояние osu! и отдаёт его приложению.
                 Запускай после игры; если osu! от админа — tosu тоже.
               </p>
             </div>
             <div class="step">
-              <b>Установи osu! Coach</b>
-              <p>Скачай установщик со страницы релизов. Права администратора не нужны, настройки останутся при обновлении.</p>
+              <b data-i18n="step2Title">Установи osu! Coach</b>
+              <p data-i18n="step2Body">
+                Скачай установщик со страницы релизов. Права администратора не нужны, настройки останутся при обновлении.
+              </p>
             </div>
             <div class="step">
-              <b>Открой и играй</b>
-              <p>Онбординг можно пропустить. Ключи osu! API нужны только для профиля и поиска новых карт.</p>
+              <b data-i18n="step3Title">Открой и играй</b>
+              <p data-i18n="step3Body">
+                Онбординг можно пропустить. Ключи osu! API нужны только для профиля и поиска новых карт.
+              </p>
             </div>
           </div>
         </section>
       </main>
 
       <footer>
-        <span>Не связан с osu! и ppy. osu! — торговая марка ppy Pty Ltd.</span>
-        <span>Данные остаются на твоём компьютере. Никакой телеметрии.</span>
+        <span data-i18n="footLegal">Не связан с osu! и ppy. osu! — торговая марка ppy Pty Ltd.</span>
+        <span data-i18n="footData">Данные остаются на твоём компьютере. Никакой телеметрии.</span>
       </footer>
     </div>
+    <script>
+      const TEXT = {
+        ru: {
+          title: 'osu! Coach — тренер, который считает по твоим скорам',
+          description:
+            'Неофициальный тренер для osu! stable: живой плей, разборы, прогресс и забег. Без ИИ, без телеметрии, по твоим локальным данным.',
+          navSource: 'исходники',
+          navReleases: 'релизы',
+          h1: 'Смотри, где <span>сыпется</span>, пока играешь.',
+          lead: 'Живая точность, разбор последних игр, кривая навыка и забег на вечер. Всё считается по твоим локальным скорам: без ИИ, без аккаунта и без телеметрии.',
+          dlWindows: 'скачать для Windows',
+          howInstall: 'как установить',
+          guard:
+            'Установщик без цифровой подписи, поэтому Windows может показать SmartScreen. Нажми «Подробнее» → «Выполнить в любом случае»: для открытого проекта это нормально.',
+          metaStable: 'osu! stable, не lazer',
+          metaTosu: 'tosu на 24050',
+          metaApi: 'ключи API необязательны',
+          videoLabel: 'Живой режим: точность, комбо, pp и хит-ошибки',
+          videoCaption: 'демо-режим: настоящий интерфейс, синтетическая игра · 18 секунд',
+          h2Full: 'Полный тур',
+          noteFull: 'Те же экраны подряд, 34 секунды, без монтажа.',
+          fullLabel: 'Полный тур по приложению',
+          fullCap: 'живой режим, разборы, план, карты, настройки',
+          h2Run: 'Один заход — и видно, что было не так',
+          noteRun:
+            'Финал забега считает среднюю точность, чистые карты и слабое место. Оверлей висит поверх osu! и держит цель этапа перед глазами.',
+          finaleAlt: 'Финал забега: семь карт, точность и попытки',
+          finaleCap: 'финал: карты забега и честные цифры',
+          overlayAlt: 'Оверлей поверх osu!: точность, комбо, pp и цель',
+          overlayCap: 'оверлей: цель этапа в углу экрана',
+          h2Steps: 'Три шага',
+          step1Title: 'Поставь tosu',
+          step1Body:
+            '<a href="https://github.com/tosuapp/tosu/releases">tosu</a> читает состояние osu! и отдаёт его приложению. Запускай после игры; если osu! от админа — tosu тоже.',
+          step2Title: 'Установи osu! Coach',
+          step2Body:
+            'Скачай установщик со страницы релизов. Права администратора не нужны, настройки останутся при обновлении.',
+          step3Title: 'Открой и играй',
+          step3Body:
+            'Онбординг можно пропустить. Ключи osu! API нужны только для профиля и поиска новых карт.',
+          footLegal: 'Не связан с osu! и ppy. osu! — торговая марка ppy Pty Ltd.',
+          footData: 'Данные остаются на твоём компьютере. Никакой телеметрии.',
+        },
+        en: {
+          title: 'osu! Coach — a coach that counts from your own scores',
+          description:
+            'An unofficial coach for osu! stable: live play, breakdowns, progress and a session for the evening. No AI, no telemetry, only your local data.',
+          navSource: 'source',
+          navReleases: 'releases',
+          h1: 'See where it <span>breaks</span> while you play.',
+          lead: 'Live accuracy, breakdowns of recent plays, a skill curve and a session for the evening. Everything is computed from your local scores: no AI, no account, no telemetry.',
+          dlWindows: 'download for Windows',
+          howInstall: 'how to install',
+          guard:
+            'The installer is not code-signed, so Windows may show SmartScreen. Click “More info” → “Run anyway”: that is normal for an open-source project.',
+          metaStable: 'osu! stable, not lazer',
+          metaTosu: 'tosu on 24050',
+          metaApi: 'API keys optional',
+          videoLabel: 'Live mode: accuracy, combo, pp and hit errors',
+          videoCaption: 'demo mode: the real interface, synthetic play · 18 seconds',
+          h2Full: 'The full tour',
+          noteFull: 'The same screens in one take, 34 seconds, no editing.',
+          fullLabel: 'Full tour of the app',
+          fullCap: 'live, plays, plan, maps, settings',
+          h2Run: 'One run, and you can see what went wrong',
+          noteRun:
+            'The run summary counts average accuracy, clean maps and your weak spot. The overlay sits on top of osu! and keeps the stage target in sight.',
+          finaleAlt: 'Run summary: seven maps, accuracy and attempts',
+          finaleCap: 'summary: the maps of the run and honest numbers',
+          overlayAlt: 'Overlay over osu!: accuracy, combo, pp and the target',
+          overlayCap: 'overlay: the stage target in the corner',
+          h2Steps: 'Three steps',
+          step1Title: 'Install tosu',
+          step1Body:
+            '<a href="https://github.com/tosuapp/tosu/releases">tosu</a> reads the state of osu! and hands it to the app. Start it after the game; if osu! runs as admin, tosu needs admin too.',
+          step2Title: 'Install osu! Coach',
+          step2Body:
+            'Download the installer from the releases page. No admin rights needed, and settings survive updates.',
+          step3Title: 'Open it and play',
+          step3Body:
+            'You can skip onboarding. osu! API keys are only needed for the profile and for finding new maps.',
+          footLegal: 'Not affiliated with osu! or ppy. osu! is a trademark of ppy Pty Ltd.',
+          footData: 'Your data stays on your computer. No telemetry.',
+        },
+      };
+
+      const buttons = [...document.querySelectorAll('[data-lang]')];
+      const meta = document.querySelector('meta[name="description"]');
+
+      function apply(lang) {
+        const pack = TEXT[lang] || TEXT.en;
+        document.documentElement.lang = lang;
+        document.title = pack.title;
+        if (meta) meta.setAttribute('content', pack.description);
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const value = pack[el.dataset.i18n];
+          if (value) el.innerHTML = value;
+        });
+        document.querySelectorAll('[data-i18n-alt]').forEach((el) => {
+          const value = pack[el.dataset.i18nAlt];
+          if (value) el.setAttribute('alt', value);
+        });
+        document.querySelectorAll('[data-i18n-aria]').forEach((el) => {
+          const value = pack[el.dataset.i18nAria];
+          if (value) el.setAttribute('aria-label', value);
+        });
+        buttons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.lang === lang)));
+        try {
+          localStorage.setItem('osu-coach-lang', lang);
+        } catch {}
+      }
+
+      buttons.forEach((button) => button.addEventListener('click', () => apply(button.dataset.lang)));
+
+      let saved = null;
+      try {
+        saved = localStorage.getItem('osu-coach-lang');
+      } catch {}
+      apply(saved || (navigator.language.toLowerCase().startsWith('ru') ? 'ru' : 'en'));
+    </script>
   </body>
 </html>

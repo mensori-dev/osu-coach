@@ -1,8 +1,10 @@
+import { getLang, locale } from './i18n';
+
 export function fmtInt(value: number | null | undefined): string {
   if (value == null || !Number.isFinite(value)) return '—';
-  return Math.round(value)
-    .toString()
-    .replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  const rounded = Math.round(value);
+  if (getLang() === 'en') return rounded.toLocaleString('en-US');
+  return rounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 }
 
 export function fmtNum(value: number | null | undefined, digits = 2): string {
@@ -20,14 +22,44 @@ export function isRankedStatus(status: number | null | undefined): boolean {
   return status === 3 || status === 4 || status === 5;
 }
 
-/** Russian plural: plural(2, 'игра', 'игры', 'игр') → 'игры'. */
+/** Russian plural: plural(2, 'игра', 'игры', 'игр') → 'игры'. English: one/many. */
 export function plural(n: number, one: string, few: string, many: string): string {
+  if (getLang() === 'en') {
+    const pair = EN_NOUNS[one];
+    if (!pair) return one;
+    return n === 1 ? pair[0] : pair[1];
+  }
   const mod10 = Math.abs(n) % 10;
   const mod100 = Math.abs(n) % 100;
   if (mod10 === 1 && mod100 !== 11) return one;
   if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
   return many;
 }
+
+/**
+ * English forms for the nouns passed to `plural()`. Keyed by the Russian
+ * singular, so callers keep one signature for both languages.
+ */
+const EN_NOUNS: Record<string, [string, string]> = {
+  помарка: ['miss', 'misses'],
+  промах: ['miss', 'misses'],
+  попытка: ['attempt', 'attempts'],
+  плей: ['play', 'plays'],
+  игра: ['play', 'plays'],
+  минута: ['minute', 'minutes'],
+  час: ['hour', 'hours'],
+  день: ['day', 'days'],
+  карта: ['map', 'maps'],
+  очко: ['point', 'points'],
+  раз: ['time', 'times'],
+  нота: ['note', 'notes'],
+  отметка: ['mark', 'marks'],
+  шаг: ['step', 'steps'],
+  заход: ['run', 'runs'],
+  забег: ['run', 'runs'],
+  этап: ['stage', 'stages'],
+  стрим: ['stream', 'streams'],
+};
 
 export function fmtTime(ms: number): string {
   if (!Number.isFinite(ms) || ms <= 0) return '0:00';
@@ -41,6 +73,7 @@ export function fmtPlayTime(seconds: number): string {
   if (!seconds) return '—';
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);
+  if (getLang() === 'en') return h > 0 ? `${h}h ${m}m` : `${m}m`;
   if (h > 0) return `${h}ч ${m}м`;
   return `${m}м`;
 }
@@ -81,5 +114,5 @@ export function shortMods(mods: string[]): string[] {
 
 export function clock(ms: number): string {
   const d = new Date(ms);
-  return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 }

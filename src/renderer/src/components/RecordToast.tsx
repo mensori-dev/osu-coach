@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { RecordEvent } from '../types';
 import { bridge } from '../hooks';
+import { useT } from '../i18n';
 import { fmtNum } from '../utils';
 
 /**
@@ -9,6 +10,7 @@ import { fmtNum } from '../utils';
  * app, bottom-left, and never asks for anything: no system notifications.
  */
 export function RecordToast() {
+  const t = useT();
   const [queue, setQueue] = useState<RecordEvent[]>([]);
   const timer = useRef(0);
 
@@ -45,7 +47,7 @@ export function RecordToast() {
         >
           <span className="record-toast-mark">★</span>
           <div className="record-toast-text">
-            <b>личный рекорд</b>
+            <b>{t('личный рекорд')}</b>
             <span>
               {record.title} <i>[{record.diff}]</i> · {fmtNum(record.acc, 2)}%
             </span>

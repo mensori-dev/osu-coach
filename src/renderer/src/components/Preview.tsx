@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { MouseEvent } from 'react';
+import { useT } from '../i18n';
 import { IconPause, IconPlay } from './Icons';
 
 let audio: HTMLAudioElement | null = null;
@@ -45,6 +46,7 @@ interface Props {
  * One shared audio element, so starting another preview stops the previous one.
  */
 export function PreviewButton({ setId, className = '', size = 12, label }: Props) {
+  const t = useT();
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -94,11 +96,11 @@ export function PreviewButton({ setId, className = '', size = 12, label }: Props
       type="button"
       className={`preview-btn${playing ? ' on' : ''}${failed ? ' err' : ''} ${className}`.trim()}
       onClick={toggle}
-      title={failed ? 'Превью не загрузилось — нужен интернет' : playing ? 'Остановить' : 'Послушать трек'}
-      aria-label={playing ? 'Остановить превью' : 'Послушать трек'}
+      title={failed ? t('Превью не загрузилось — нужен интернет') : playing ? t('Остановить') : t('Послушать трек')}
+      aria-label={playing ? t('Остановить превью') : t('Послушать трек')}
     >
       {playing ? <IconPause size={size} /> : <IconPlay size={size} />}
-      {label && <span>{playing ? 'стоп' : label}</span>}
+      {label && <span>{playing ? t('стоп') : label}</span>}
     </button>
   );
 }

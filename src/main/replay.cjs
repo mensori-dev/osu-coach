@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { tr } = require('./text.cjs');
 
 let lzma = null;
 try {
@@ -269,30 +270,75 @@ function buildSummary(s) {
   const verdicts = [];
   const tips = [];
 
-  if (s.meta.miss === 0 && s.meta.count50 === 0) verdicts.push('чисто: ни одного промаха');
-  else if (s.meta.miss === 0) verdicts.push('без промахов, но 50-ки проскакивают');
-  else if (s.meta.miss > 0 && s.meta.miss <= 3) verdicts.push(`${s.meta.miss} промах(а) — почти чисто`);
-  else verdicts.push(`${s.meta.miss} промахов — комбо рвётся`);
+  if (s.meta.miss === 0 && s.meta.count50 === 0)
+    verdicts.push(tr('чисто: ни одного промаха', 'clean: not a single miss'));
+  else if (s.meta.miss === 0)
+    verdicts.push(tr('без промахов, но 50-ки проскакивают', 'no misses, but a few 50s slipped in'));
+  else if (s.meta.miss > 0 && s.meta.miss <= 3)
+    verdicts.push(
+      tr(
+        `${s.meta.miss} промах(а) — почти чисто`,
+        `${s.meta.miss} ${s.meta.miss === 1 ? 'miss' : 'misses'} — almost clean`,
+      ),
+    );
+  else verdicts.push(tr(`${s.meta.miss} промахов — комбо рвётся`, `${s.meta.miss} misses — combo keeps breaking`));
 
-  if (s.alternate > 0.7) verdicts.push('чередуешь ритмично, двумя пальцами');
-  else if (s.alternate < 0.3 && s.tapBpm > 160) verdicts.push('сингл-тап на высокой скорости');
-  else if (s.alternate < 0.3) verdicts.push('играешь одним пальцем');
+  if (s.alternate > 0.7)
+    verdicts.push(tr('чередуешь ритмично, двумя пальцами', 'you alternate rhythmically, two fingers'));
+  else if (s.alternate < 0.3 && s.tapBpm > 160)
+    verdicts.push(tr('сингл-тап на высокой скорости', 'single tapping at high speed'));
+  else if (s.alternate < 0.3) verdicts.push(tr('играешь одним пальцем', 'you play with one finger'));
 
-  if (s.streams >= 6) verdicts.push(`держал ${s.streams} стримов`);
-  else if (s.maxBurst >= 8) verdicts.push(`самый длинный поток — ${s.maxBurst} нот`);
+  if (s.streams >= 6) verdicts.push(tr(`держал ${s.streams} стримов`, `held ${s.streams} streams`));
+  else if (s.maxBurst >= 8)
+    verdicts.push(tr(`самый длинный поток — ${s.maxBurst} нот`, `longest burst — ${s.maxBurst} notes`));
 
-  if (s.gaps.length >= 2) verdicts.push('были паузы — похоже на смерти или рестарты');
+  if (s.gaps.length >= 2)
+    verdicts.push(tr('были паузы — похоже на смерти или рестарты', 'there were pauses, likely deaths or restarts'));
 
-  if (s.accuracy >= 98) tips.push('точность на месте — можно поднять звёзды на 0.2–0.4.');
+  if (s.accuracy >= 98)
+    tips.push(
+      tr('точность на месте — можно поднять звёзды на 0.2–0.4.', 'accuracy is there; raise the stars by 0.2–0.4.'),
+    );
   if (s.meta.miss >= 3)
-    tips.push('много промахов: играй длинные карты на комфортной сложности, пока промахи не уйдут.');
+    tips.push(
+      tr(
+        'много промахов: играй длинные карты на комфортной сложности, пока промахи не уйдут.',
+        'too many misses: play long maps at a comfortable star rating until the misses go away.',
+      ),
+    );
   if (s.tapBpm > 0 && s.tapBpm < 150 && s.meta.miss > 0)
-    tips.push('медленный темп и промахи — разомнись на коротких картах перед длинной.');
-  if (s.maxJump > 260) tips.push('были очень резкие джампы — потренируй аим на картах с крупной сеткой.');
-  if (s.streams === 0 && s.maxBurst <= 4) tips.push('стримов мало — добавь карты с потоками для ритма.');
+    tips.push(
+      tr(
+        'медленный темп и промахи — разомнись на коротких картах перед длинной.',
+        'slow tempo and misses: warm up on short maps before a long one.',
+      ),
+    );
+  if (s.maxJump > 260)
+    tips.push(
+      tr(
+        'были очень резкие джампы — потренируй аим на картах с крупной сеткой.',
+        'the jumps were very sharp: practise aim on maps with a wide grid.',
+      ),
+    );
+  if (s.streams === 0 && s.maxBurst <= 4)
+    tips.push(
+      tr('стримов мало — добавь карты с потоками для ритма.', 'few streams: add maps with streams for rhythm.'),
+    );
   if (s.alternate < 0.3 && s.tapBpm > 170)
-    tips.push('на таком темпе сингл-тап упирается в потолок — начни чередовать.');
-  if (!tips.length) tips.push('стабильно по всем метрикам — двигайся к следующей сложности.');
+    tips.push(
+      tr(
+        'на таком темпе сингл-тап упирается в потолок — начни чередовать.',
+        'single tapping hits its ceiling at this tempo: start alternating.',
+      ),
+    );
+  if (!tips.length)
+    tips.push(
+      tr(
+        'стабильно по всем метрикам — двигайся к следующей сложности.',
+        'steady on every metric: move to the next difficulty.',
+      ),
+    );
 
   return { verdicts: verdicts.slice(0, 4), tips: tips.slice(0, 3) };
 }
@@ -473,20 +519,45 @@ function plural(n, one, few, many) {
 function sectionText(s, w) {
   const label =
     s.kind === 'stream'
-      ? `стрим ${s.notes} нот`
+      ? tr(`стрим ${s.notes} нот`, `stream of ${s.notes} notes`)
       : s.kind === 'burst'
-        ? `бёрст ${s.notes} нот`
+        ? tr(`бёрст ${s.notes} нот`, `burst of ${s.notes} notes`)
         : s.kind === 'jump'
-          ? `джампы${s.maxSpace ? ` до ${s.maxSpace} px` : ''}`
-          : `ровный участок (${s.notes} нот)`;
+          ? tr(
+              `джампы${s.maxSpace ? ` до ${s.maxSpace} px` : ''}`,
+              `jumps${s.maxSpace ? ` up to ${s.maxSpace} px` : ''}`,
+            )
+          : tr(`ровный участок (${s.notes} нот)`, `even section (${s.notes} notes)`);
   const bits = [];
   const smeared = s.late + s.early;
-  if (s.miss > 0) bits.push(`${s.miss} ${plural(s.miss, 'нота не нажата', 'ноты не нажаты', 'нот не нажато')}`);
-  if (s.big > 0) bits.push(`${s.big} ${plural(s.big, 'нота вне окна', 'ноты вне окна', 'нот вне окна')}`);
-  if (smeared / s.notes >= 0.25) bits.push(`${Math.round((smeared / s.notes) * 100)}% нот смазано по времени`);
+  if (s.miss > 0)
+    bits.push(
+      tr(
+        `${s.miss} ${plural(s.miss, 'нота не нажата', 'ноты не нажаты', 'нот не нажато')}`,
+        `${s.miss} ${s.miss === 1 ? 'note' : 'notes'} missed`,
+      ),
+    );
+  if (s.big > 0)
+    bits.push(
+      tr(
+        `${s.big} ${plural(s.big, 'нота вне окна', 'ноты вне окна', 'нот вне окна')}`,
+        `${s.big} ${s.big === 1 ? 'note' : 'notes'} outside the window`,
+      ),
+    );
+  if (smeared / s.notes >= 0.25)
+    bits.push(
+      tr(
+        `${Math.round((smeared / s.notes) * 100)}% нот смазано по времени`,
+        `${Math.round((smeared / s.notes) * 100)}% of notes are smeared in time`,
+      ),
+    );
   if (Math.abs(s.avgOff) > w.w300)
-    bits.push(s.avgOff > 0 ? `систематически позже на ${s.avgOff} мс` : `спешил на ${-s.avgOff} мс`);
-  if (!bits.length) bits.push('ровно');
+    bits.push(
+      s.avgOff > 0
+        ? tr(`систематически позже на ${s.avgOff} мс`, `${s.avgOff} ms late on average`)
+        : tr(`спешил на ${-s.avgOff} мс`, `${-s.avgOff} ms early on average`),
+    );
+  if (!bits.length) bits.push(tr('ровно', 'steady'));
   return `${label} — ${bits.join(', ')}`;
 }
 
@@ -561,9 +632,11 @@ function analyzeDetail(frames, meta, beatmap, mapInfo) {
   const jumpAbs = weightedAbs(jumps);
   let verdict = null;
   if (streams.length >= 2 && jumps.length >= 2) {
-    if (streamAbs > jumpAbs * 1.25 && streamAbs - jumpAbs > 4) verdict = 'стримы идут тяжелее джампов';
-    else if (jumpAbs > streamAbs * 1.25 && jumpAbs - streamAbs > 4) verdict = 'джампы тяжелее, стримы держишь';
-    else verdict = 'стримы и джампы идут ровно';
+    if (streamAbs > jumpAbs * 1.25 && streamAbs - jumpAbs > 4)
+      verdict = tr('стримы идут тяжелее джампов', 'streams are harder than jumps');
+    else if (jumpAbs > streamAbs * 1.25 && jumpAbs - streamAbs > 4)
+      verdict = tr('джампы тяжелее, стримы держишь', 'jumps are harder; you hold streams');
+    else verdict = tr('стримы и джампы идут ровно', 'streams and jumps are about even');
   }
 
   const derived = {

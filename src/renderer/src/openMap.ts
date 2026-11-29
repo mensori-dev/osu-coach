@@ -6,6 +6,8 @@
  * forward and puts the map name into the clipboard. No silent "success" is
  * reported, and a second click while the first one is still running is ignored.
  */
+import { t } from './i18n';
+
 export interface OpenMapNotice {
   tone: 'ok' | 'warn';
   text: string;
@@ -29,7 +31,7 @@ async function run(map: { id: number; title: string }): Promise<OpenMapNotice | 
   try {
     result = await api.openMap({ id: map.id, title: map.title });
   } catch (err) {
-    return { tone: 'warn', text: `не вышло: ${err instanceof Error ? err.message : String(err)}` };
+    return { tone: 'warn', text: t('не вышло: {error}', { error: err instanceof Error ? err.message : String(err) }) };
   }
 
   if (result.ok) return null;
@@ -38,8 +40,10 @@ async function run(map: { id: number; title: string }): Promise<OpenMapNotice | 
     return {
       tone: 'warn',
       text: result.started
-        ? 'osu! был закрыт — запустил игру. Ссылку stable не принимает, название карты в буфере: вставь в поиск (Ctrl+V).'
-        : 'osu! закрыт, и запустить не вышло. Открой игру вручную.',
+        ? t(
+            'osu! был закрыт — запустил игру. Ссылку stable не принимает, название карты в буфере: вставь в поиск (Ctrl+V).',
+          )
+        : t('osu! закрыт, и запустить не вышло. Открой игру вручную.'),
     };
   }
 
@@ -47,17 +51,20 @@ async function run(map: { id: number; title: string }): Promise<OpenMapNotice | 
     return {
       tone: 'warn',
       text: result.copied
-        ? 'osu! впереди, но ссылку он проигнорировал. Название карты уже в буфере — вставь в поиск (Ctrl+V).'
-        : 'osu! впереди, но ссылку он проигнорировал. Найди карту в song select вручную.',
+        ? t('osu! впереди, но ссылку он проигнорировал. Название карты уже в буфере — вставь в поиск (Ctrl+V).')
+        : t('osu! впереди, но ссылку он проигнорировал. Найди карту в song select вручную.'),
     };
   }
 
   if (result.reason === 'no-tosu') {
     return {
       tone: 'warn',
-      text: 'Ссылку отправил, но tosu не подключён — проверить не могу. Включи tosu, если карта не открылась.',
+      text: t('Ссылку отправил, но tosu не подключён — проверить не могу. Включи tosu, если карта не открылась.'),
     };
   }
 
-  return { tone: 'warn', text: result.error ? `не вышло: ${result.error}` : 'не вышло открыть карту в osu!' };
+  return {
+    tone: 'warn',
+    text: result.error ? t('не вышло: {error}', { error: result.error }) : t('не вышло открыть карту в osu!'),
+  };
 }

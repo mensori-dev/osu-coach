@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Bootstrap, CampaignState, MapEntry } from '../types';
 import { useNow } from '../hooks';
+import { locale, t, useT } from '../i18n';
 import { fmtNum, fmtTime, plural } from '../utils';
 import { IconArrowRight, IconSpark, IconStar, IconTarget } from './Icons';
 import { PreviewButton } from './Preview';
@@ -40,35 +41,43 @@ function skillGoals(boot: Bootstrap): Goal[] {
   return [
     {
       key: 'accuracy',
-      label: 'точность',
+      label: t('точность'),
       value: accuracy,
       target: 97,
       tone: accuracy < 90 ? 'bad' : accuracy < 96 ? 'ok' : 'good',
-      line: `Играй карты на ${fmtNum(Math.max(2, comfort - 0.3), 1)}★, пока не будет 97%+ стабильно.`,
+      line: t('Играй карты на {stars}★, пока не будет 97%+ стабильно.', {
+        stars: fmtNum(Math.max(2, comfort - 0.3), 1),
+      }),
     },
     {
       key: 'speed',
-      label: 'скорость',
+      label: t('скорость'),
       value: speed,
       target: 90,
       tone: speed < 75 ? 'bad' : speed < 88 ? 'ok' : 'good',
-      line: `Две карты на ${Math.round(skills.speedCut + 10)}+ BPM за сессию, без гонки за комбо.`,
+      line: t('Две карты на {bpm}+ BPM за сессию, без гонки за комбо.', {
+        bpm: Math.round(skills.speedCut + 10),
+      }),
     },
     {
       key: 'stamina',
-      label: 'выносливость',
+      label: t('выносливость'),
       value: stamina,
       target: 90,
       tone: stamina < 75 ? 'bad' : stamina < 88 ? 'ok' : 'good',
-      line: `Одна карта длиннее ${fmtTime((skills.staminaCut + 30) * 1000)} — держи руки расслабленными.`,
+      line: t('Одна карта длиннее {time} — держи руки расслабленными.', {
+        time: fmtTime((skills.staminaCut + 30) * 1000),
+      }),
     },
     {
       key: 'consistency',
-      label: 'стабильность',
+      label: t('стабильность'),
       value: consistency,
       target: 90,
       tone: consistency < 70 ? 'bad' : consistency < 85 ? 'ok' : 'good',
-      line: `Разрыв с лучшим ${fmtNum(skills.gap, 1)} п.п. — играй серии по 3–4 карты, а не одну на рекорд.`,
+      line: t('Разрыв с лучшим {gap} п.п. — играй серии по 3–4 карты, а не одну на рекорд.', {
+        gap: fmtNum(skills.gap, 1),
+      }),
     },
   ];
 }
@@ -98,7 +107,7 @@ function weakSpots(boot: Bootstrap): { label: string; text: string }[] {
     { key: 'cs', label: 'CS' },
     { key: 'od', label: 'OD' },
     { key: 'bpm', label: 'BPM', unit: ' BPM' },
-    { key: 'drain', label: 'длине' },
+    { key: 'drain', label: t('длине') },
   ];
   for (const item of labels) {
     const seg = boot.scan?.segments?.[item.key];
@@ -106,7 +115,12 @@ function weakSpots(boot: Bootstrap): { label: string; text: string }[] {
     const cut = item.key === 'drain' ? fmtTime(seg.cut * 1000) : `${fmtNum(seg.cut, 1)}${item.unit ?? ''}`;
     out.push({
       label: item.label,
-      text: `на ${item.label} ≥ ${cut} точность на ${fmtNum(Math.abs(seg.delta), 1)} п.п. ниже, чем ниже порога (${seg.highN} заходов)`,
+      text: t('на {label} ≥ {cut} точность на {delta} п.п. ниже, чем ниже порога ({runs} заходов)', {
+        label: item.label,
+        cut,
+        delta: fmtNum(Math.abs(seg.delta), 1),
+        runs: seg.highN,
+      }),
     });
   }
   const overall = boot.scan?.medianAcc ?? 0;
@@ -114,13 +128,19 @@ function weakSpots(boot: Bootstrap): { label: string; text: string }[] {
     if (mod.mod === 'NM' || overall - mod.acc < 1.5) continue;
     out.push({
       label: mod.mod,
-      text: `в ${mod.mod} медиана ${fmtNum(mod.acc, 1)}% — на ${fmtNum(overall - mod.acc, 1)} п.п. ниже общей (${mod.plays} заходов)`,
+      text: t('в {mod} медиана {median}% — на {delta} п.п. ниже общей ({runs} заходов)', {
+        mod: mod.mod,
+        median: fmtNum(mod.acc, 1),
+        delta: fmtNum(overall - mod.acc, 1),
+        runs: mod.plays,
+      }),
     });
   }
   return out.slice(0, 5);
 }
 
 function GoalCard({ goal }: { goal: Goal }) {
+  const t = useT();
   const pct = Math.max(4, Math.min(100, goal.value));
   const targetPct = Math.max(4, Math.min(100, goal.target));
 
@@ -132,11 +152,11 @@ function GoalCard({ goal }: { goal: Goal }) {
       </div>
       <div className="goal-track">
         <div className="goal-fill" style={{ width: `${pct}%` }} />
-        <i style={{ left: `${targetPct}%` }} title={`цель ${goal.target}`} />
+        <i style={{ left: `${targetPct}%` }} title={t('цель {target}', { target: goal.target })} />
       </div>
       <div className="goal-foot">
-        <span>сейчас</span>
-        <span>цель {goal.target}</span>
+        <span>{t('сейчас')}</span>
+        <span>{t('цель {target}', { target: goal.target })}</span>
       </div>
       <p>{goal.line}</p>
     </div>
@@ -144,6 +164,7 @@ function GoalCard({ goal }: { goal: Goal }) {
 }
 
 function PlanRow({ map, reason, onOpen }: { map: MapEntry; reason: string; onOpen: () => void }) {
+  const t = useT();
   return (
     <div className="map-row">
       <div className="map-main">
@@ -158,7 +179,7 @@ function PlanRow({ map, reason, onOpen }: { map: MapEntry; reason: string; onOpe
         <div className="map-chips">
           <span className="map-chip plan-why">{reason}</span>
           <span className="map-chip">
-            {map.plays} {plural(map.plays, 'игра', 'игры', 'игр')}
+            {t('{n} {plays}', { n: map.plays, plays: plural(map.plays, 'игра', 'игры', 'игр') })}
           </span>
         </div>
       </div>
@@ -174,7 +195,7 @@ function PlanRow({ map, reason, onOpen }: { map: MapEntry; reason: string; onOpe
       <div className="online-actions">
         <PreviewButton setId={map.setId} className="online-preview" size={12} />
         <button className="btn ghost map-go" onClick={onOpen}>
-          <IconArrowRight size={14} /> в osu!
+          <IconArrowRight size={14} /> {t('в osu!')}
         </button>
       </div>
     </div>
@@ -182,6 +203,7 @@ function PlanRow({ map, reason, onOpen }: { map: MapEntry; reason: string; onOpe
 }
 
 export function PlanView({ boot, onOpenMaps, onShowFinale, onViewArchive }: Props) {
+  const t = useT();
   const scan = boot.scan;
   const maps = useMemo(() => scan?.maps ?? [], [scan]);
   const comfort = scan?.comfortStar ?? 3.5;
@@ -228,8 +250,8 @@ export function PlanView({ boot, onOpenMaps, onShowFinale, onViewArchive }: Prop
       <div className="plan fade-in">
         <div className="card maps-empty">
           <IconTarget size={22} />
-          <b>Плана пока нет</b>
-          <p className="note">Сначала прочитай базу osu! — тогда посчитаю, где ты проседаешь.</p>
+          <b>{t('Плана пока нет')}</b>
+          <p className="note">{t('Сначала прочитай базу osu! — тогда посчитаю, где ты проседаешь.')}</p>
         </div>
       </div>
     );
@@ -242,26 +264,28 @@ export function PlanView({ boot, onOpenMaps, onShowFinale, onViewArchive }: Prop
     <div className="plan fade-in">
       <div className="plan-head">
         <div>
-          <div className="card-title">{mode === 'run' ? 'забег по своим картам' : 'план до следующей ступени'}</div>
+          <div className="card-title">
+            {mode === 'run' ? t('забег по своим картам') : t('план до следующей ступени')}
+          </div>
           <div className="maps-stats">
             <span>
-              комфорт <b>{fmtNum(comfort, 1)}★</b>
+              {t('комфорт')} <b>{fmtNum(comfort, 1)}★</b>
             </span>
-            <span>считаю по твоим скорам, без ИИ</span>
+            <span>{t('считаю по твоим скорам, без ИИ')}</span>
           </div>
         </div>
         <div className="plan-head-actions">
           <Segmented
-            label="режим плана"
+            label={t('режим плана')}
             value={mode}
             onChange={setMode}
             options={[
-              { value: 'run', label: 'забег' },
-              { value: 'skills', label: 'навыки' },
+              { value: 'run', label: t('забег') },
+              { value: 'skills', label: t('навыки') },
             ]}
           />
           <button className="btn ghost" onClick={onOpenMaps}>
-            <IconSpark size={13} /> новые карты
+            <IconSpark size={13} /> {t('новые карты')}
           </button>
         </div>
       </div>
@@ -280,8 +304,9 @@ export function PlanView({ boot, onOpenMaps, onShowFinale, onViewArchive }: Prop
             <div className="plan-verdict">
               <IconTarget size={15} />
               <p>
-                Слабое место — <b>{weakest.label}</b> ({weakest.value}). Сильное — <b>{strongest.label}</b> (
-                {strongest.value}). Это не приговор, а порядок работы: сначала слабое, потом силу закрепляешь.
+                {t('Слабое место —')} <b>{weakest.label}</b> ({weakest.value}). {t('Сильное —')}{' '}
+                <b>{strongest.label}</b> ({strongest.value}).{' '}
+                {t('Это не приговор, а порядок работы: сначала слабое, потом силу закрепляешь.')}
               </p>
             </div>
           )}
@@ -295,10 +320,10 @@ export function PlanView({ boot, onOpenMaps, onShowFinale, onViewArchive }: Prop
           {weak.length > 0 && (
             <section className="plan-section">
               <div className="section-title">
-                <IconTarget size={13} /> слабые места
+                <IconTarget size={13} /> {t('слабые места')}
               </div>
               <p className="section-note">
-                Группы из твоих же заходов: где точность проседает, а не «ворчунья из таблицы».
+                {t('Группы из твоих же заходов: где точность проседает, а не «ворчунья из таблицы».')}
               </p>
               <div className="card radar-list">
                 {weak.map((item) => (
@@ -313,13 +338,13 @@ export function PlanView({ boot, onOpenMaps, onShowFinale, onViewArchive }: Prop
 
           <section className="plan-section">
             <div className="section-title">
-              <IconSpark size={13} /> неделя
+              <IconSpark size={13} /> {t('неделя')}
             </div>
             <div className="card week-list">
               {[
-                { label: 'чистых проходов', value: week.clean, goal: 7 },
-                { label: 'новых карт', value: week.fresh, goal: 3 },
-                { label: 'средняя точность', value: Number(fmtNum(week.acc, 1)), goal: 95 },
+                { label: t('чистых проходов'), value: week.clean, goal: 7 },
+                { label: t('новых карт'), value: week.fresh, goal: 3 },
+                { label: t('средняя точность'), value: Number(fmtNum(week.acc, 1)), goal: 95 },
               ].map((row) => (
                 <div className="week-row" key={row.label}>
                   <span>{row.label}</span>
@@ -331,22 +356,27 @@ export function PlanView({ boot, onOpenMaps, onShowFinale, onViewArchive }: Prop
                   </b>
                 </div>
               ))}
-              <p className="note">Считаю по последним семи дням из локального лога. Никаких серверов и напоминалок.</p>
+              <p className="note">
+                {t('Считаю по последним семи дням из локального лога. Никаких серверов и напоминалок.')}
+              </p>
             </div>
           </section>
 
           {mapOfDay && (
             <section className="plan-section">
               <div className="section-title">
-                <IconStar size={13} /> карта дня
+                <IconStar size={13} /> {t('карта дня')}
               </div>
               <p className="section-note">
-                Играл её давно, а лучший результат был неплохим. Самый дешёвый способ вернуться в форму.
+                {t('Играл её давно, а лучший результат был неплохим. Самый дешёвый способ вернуться в форму.')}
               </p>
               <div className="card map-list plan-list">
                 <PlanRow
                   map={mapOfDay}
-                  reason={`последний раз ${new Date(mapOfDay.lastAt).toLocaleDateString('ru-RU')} · лучший ${fmtNum(mapOfDay.bestAcc, 1)}%`}
+                  reason={t('последний раз {date} · лучший {acc}%', {
+                    date: new Date(mapOfDay.lastAt).toLocaleDateString(locale()),
+                    acc: fmtNum(mapOfDay.bestAcc, 1),
+                  })}
                   onOpen={() => void open(mapOfDay)}
                 />
               </div>
@@ -355,10 +385,10 @@ export function PlanView({ boot, onOpenMaps, onShowFinale, onViewArchive }: Prop
 
           <section className="plan-section">
             <div className="section-title">
-              <IconTarget size={13} /> чистые проходы
+              <IconTarget size={13} /> {t('чистые проходы')}
             </div>
             <p className="section-note">
-              Карты, где ты уже близко к 97%. Здесь растёт точность, а сложность не мешает.
+              {t('Карты, где ты уже близко к 97%. Здесь растёт точность, а сложность не мешает.')}
             </p>
             <div className="card map-list plan-list">
               {clean.length ? (
@@ -366,24 +396,28 @@ export function PlanView({ boot, onOpenMaps, onShowFinale, onViewArchive }: Prop
                   <PlanRow
                     key={map.id}
                     map={map}
-                    reason={`до 97% ещё ${fmtNum(Math.max(0.1, 97 - map.bestAcc), 1)} п.п.`}
+                    reason={t('до 97% ещё {pp} п.п.', { pp: fmtNum(Math.max(0.1, 97 - map.bestAcc), 1) })}
                     onOpen={() => void open(map)}
                   />
                 ))
               ) : (
-                <div className="empty">Нет карт, где точность ниже 97.5% — уже чисто. Переходи к шагу вверх.</div>
+                <div className="empty">
+                  {t('Нет карт, где точность ниже 97.5% — уже чисто. Переходи к шагу вверх.')}
+                </div>
               )}
             </div>
           </section>
 
           <section className="plan-section">
             <div className="section-title">
-              <IconStar size={13} /> шаг вверх
+              <IconStar size={13} /> {t('шаг вверх')}
             </div>
             <p className="section-note">
               {nextStar != null
-                ? `Чуть выше комфорта, но не сразу ${fmtNum(nextStar, 1)}★. Здесь поднимается потолок, а не цифра на табло.`
-                : 'Сложность выше комфорта: один-два прохода, чтобы тело привыкло к темпу.'}
+                ? t('Чуть выше комфорта, но не сразу {stars}★. Здесь поднимается потолок, а не цифра на табло.', {
+                    stars: fmtNum(nextStar, 1),
+                  })
+                : t('Сложность выше комфорта: один-два прохода, чтобы тело привыкло к темпу.')}
             </p>
             <div className="card map-list plan-list">
               {push.length ? (
@@ -391,14 +425,16 @@ export function PlanView({ boot, onOpenMaps, onShowFinale, onViewArchive }: Prop
                   <PlanRow
                     key={map.id}
                     map={map}
-                    reason={`лучшая ${fmtNum(map.bestAcc, 1)}% · цель 92%`}
+                    reason={t('лучшая {acc}% · цель 92%', { acc: fmtNum(map.bestAcc, 1) })}
                     onOpen={() => void open(map)}
                   />
                 ))
               ) : (
                 <div className="empty">
-                  Подходящих карт в базе нет. Открой «Карты» и скачай что-нибудь на {fmtNum(comfort + 0.3, 1)}–
-                  {fmtNum(comfort + 0.7, 1)}★.
+                  {t('Подходящих карт в базе нет. Открой «Карты» и скачай что-нибудь на {from}–{to}★.', {
+                    from: fmtNum(comfort + 0.3, 1),
+                    to: fmtNum(comfort + 0.7, 1),
+                  })}
                 </div>
               )}
             </div>

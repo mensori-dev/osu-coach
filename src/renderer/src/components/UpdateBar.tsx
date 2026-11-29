@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { UpdateState } from '../types';
 import { bridge } from '../hooks';
+import { useT } from '../i18n';
 
 const DISMISS_KEY = 'osu-coach.update-dismissed';
 
@@ -28,6 +29,7 @@ const IDLE: UpdateState = { status: 'idle', version: '', percent: 0, error: '', 
  * is out, downloads only after a click, and never covers the app.
  */
 export function UpdateBar() {
+  const t = useT();
   const [state, setState] = useState<UpdateState>(IDLE);
   const [hidden, setHidden] = useState<string[]>([]);
   const [flash, setFlash] = useState('');
@@ -98,23 +100,23 @@ export function UpdateBar() {
           transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
         >
           {flash ? (
-            <span className="update-flash">{flash}</span>
+            <span className="update-flash">{t(flash)}</span>
           ) : (
             <>
               <div className="update-text">
                 <b>
                   {state.status === 'ready'
-                    ? 'обновление скачано'
+                    ? t('обновление скачано')
                     : state.status === 'downloading'
-                      ? `качаю ${state.version}`
-                      : `вышла версия ${state.version}`}
+                      ? t('качаю {version}', { version: state.version })
+                      : t('вышла версия {version}', { version: state.version })}
                 </b>
                 <span>
                   {state.status === 'ready'
-                    ? 'перезапущусь на новую версию, настройки и данные останутся.'
+                    ? t('перезапущусь на новую версию, настройки и данные останутся.')
                     : state.status === 'downloading'
-                      ? `${state.percent}% · можно продолжать играть`
-                      : 'скачается в фоне, поставится по кнопке.'}
+                      ? t('{percent}% · можно продолжать играть', { percent: state.percent })
+                      : t('скачается в фоне, поставится по кнопке.')}
                 </span>
               </div>
 
@@ -126,16 +128,21 @@ export function UpdateBar() {
 
               {state.status === 'available' && (
                 <button className="btn update-go" onClick={() => void bridge.updates.download()}>
-                  обновить
+                  {t('обновить')}
                 </button>
               )}
               {state.status === 'ready' && (
                 <button className="btn update-go" onClick={() => void bridge.updates.install()}>
-                  перезапустить
+                  {t('перезапустить')}
                 </button>
               )}
 
-              <button className="update-close" title="позже" aria-label="скрыть" onClick={() => dismiss(state.version)}>
+              <button
+                className="update-close"
+                title={t('позже')}
+                aria-label={t('скрыть')}
+                onClick={() => dismiss(state.version)}
+              >
                 ×
               </button>
             </>
@@ -143,7 +150,7 @@ export function UpdateBar() {
 
           {flash && state.status === 'error' && state.manual && (
             <button className="update-retry" onClick={() => void checkAgain()}>
-              ещё раз
+              {t('ещё раз')}
             </button>
           )}
         </motion.div>

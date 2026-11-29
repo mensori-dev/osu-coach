@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
+const { tr } = require('./text.cjs');
 
 const EXE = 'tosu.exe';
 
@@ -105,7 +106,7 @@ function launchElevated(exe) {
       resolve({
         ok: false,
         cancelled,
-        error: cancelled ? 'UAC отменён' : text || `powershell exit ${code}`,
+        error: cancelled ? tr('UAC отменён', 'UAC cancelled') : text || `powershell exit ${code}`,
       });
     });
   });
@@ -155,7 +156,7 @@ async function startTosu({ savedPath, port, desktop, downloads, rootDir, execDir
     return {
       ok: false,
       notFound: true,
-      error: 'tosu.exe не найден',
+      error: tr('tosu.exe не найден', 'tosu.exe not found'),
     };
   }
 

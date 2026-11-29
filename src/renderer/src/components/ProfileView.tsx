@@ -1,7 +1,10 @@
 import type { Bootstrap, ScanResult, Settings } from '../types';
-import { fmtInt, fmtNum } from '../utils';
+import { fmtInt, fmtNum, plural } from '../utils';
+import { locale, useT } from '../i18n';
 import { IconRefresh, IconSpark } from './Icons';
 import { Card } from './ui';
+
+type T = ReturnType<typeof useT>;
 
 interface Props {
   boot: Bootstrap;
@@ -29,23 +32,15 @@ const GOAL_LABEL: Record<string, string> = {
   fun: 'в кайф',
 };
 
-function plural(n: number, one: string, few: string, many: string): string {
-  const mod10 = n % 10;
-  const mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return one;
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
-  return many;
-}
-
 function dayLabel(day: string): string {
   const date = new Date(`${day}T12:00:00`);
   if (Number.isNaN(date.getTime())) return day;
-  return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+  return date.toLocaleDateString(locale(), { day: 'numeric', month: 'long' });
 }
 
-function hourLabel(hour: number): string {
-  if (hour === 0) return 'полночь';
-  if (hour === 12) return 'полдень';
+function hourLabel(hour: number, t: T): string {
+  if (hour === 0) return t('полночь');
+  if (hour === 12) return t('полдень');
   return `${hour}:00`;
 }
 
@@ -53,7 +48,7 @@ function shareOf(plays: number, total: number): number {
   return total > 0 ? Math.round((plays / total) * 100) : 0;
 }
 
-function buildFacts(scan: ScanResult): { tag: string; big: string; text: string; tone: string }[] {
+function buildFacts(scan: ScanResult, t: T): { tag: string; big: string; text: string; tone: string }[] {
   const prefs = scan.preferences;
   const topArtist = prefs?.artists?.[0];
   const topRepeated = scan.topRepeated?.[0];
@@ -85,92 +80,113 @@ function buildFacts(scan: ScanResult): { tag: string; big: string; text: string;
 
   if (topArtist) {
     facts.push({
-      tag: 'музыка',
+      tag: t('музыка'),
       big: `${fmtInt(topArtist.plays)}`,
-      text: `плеев на ${topArtist.name}. Это ${shareOf(topArtist.plays, total)}% твоих плеев. ${
-        shareOf(topArtist.plays, total) >= 15 ? 'Часто возвращаешься к этому артисту.' : 'Но вкус не зациклен на одном.'
-      }`,
+      text: t('плеев на {artist}. Это {share}% твоих плеев. {tail}', {
+        artist: topArtist.name,
+        share: shareOf(topArtist.plays, total),
+        tail:
+          shareOf(topArtist.plays, total) >= 15
+            ? t('Часто возвращаешься к этому артисту.')
+            : t('Но вкус не зациклен на одном.'),
+      }),
       tone: 'var(--pink)',
     });
   }
 
   facts.push({
-    tag: 'вкус',
+    tag: t('вкус'),
     big: `${fmtInt(uniqueArtists)}`,
-    text: `разных артистов на ${fmtInt(scan.playsTotal)} плеев. ${
-      uniqueArtists > 100
-        ? 'Плейлист длиннее, чем сессия.'
-        : uniqueArtists > 40
-          ? 'И новое пробуешь, и старое не бросаешь.'
-          : 'Круг узкий: играешь в основном одних артистов.'
-    }`,
+    text: t('разных артистов на {plays} плеев. {tail}', {
+      plays: fmtInt(scan.playsTotal),
+      tail:
+        uniqueArtists > 100
+          ? t('Плейлист длиннее, чем сессия.')
+          : uniqueArtists > 40
+            ? t('И новое пробуешь, и старое не бросаешь.')
+            : t('Круг узкий: играешь в основном одних артистов.'),
+    }),
     tone: 'var(--violet)',
   });
 
   if (topRepeated) {
     facts.push({
-      tag: 'заезжено',
+      tag: t('заезжено'),
       big: `${fmtInt(topRepeated.plays)}`,
-      text: `раз сыграна «${topRepeated.title}».`,
+      text: t('раз сыграна «{title}».', { title: topRepeated.title }),
       tone: 'var(--amber)',
     });
   }
 
   facts.push({
-    tag: 'ночь',
+    tag: t('ночь'),
     big: `${fmtInt(night)}`,
-    text: `плеев после 22:00 (${nightShare}%).`,
+    text: t('плеев после 22:00 ({share}%).', { share: nightShare }),
     tone: 'var(--violet)',
   });
 
   facts.push({
-    tag: 'час пик',
-    big: hourLabel(peakHour),
-    text: 'чаще всего садишься играть.',
+    tag: t('час пик'),
+    big: hourLabel(peakHour, t),
+    text: t('чаще всего садишься играть.'),
     tone: 'var(--mint)',
   });
 
   if (bestHour && bestHour.acc - scan.medianAcc >= 0.5) {
     facts.push({
-      tag: 'лучшее время',
-      big: hourLabel(bestHour.hour),
-      text: `медиана ${fmtNum(bestHour.acc, 1)}% по ${bestHour.n} заходам — на ${fmtNum(bestHour.acc - scan.medianAcc, 1)} п.п. выше обычной. Если можешь, садись в это время.`,
+      tag: t('лучшее время'),
+      big: hourLabel(bestHour.hour, t),
+      text: t('медиана {acc}% по {n} заходам — на {diff} п.п. выше обычной. Если можешь, садись в это время.', {
+        acc: fmtNum(bestHour.acc, 1),
+        n: bestHour.n,
+        diff: fmtNum(bestHour.acc - scan.medianAcc, 1),
+      }),
       tone: 'var(--mint)',
     });
   }
 
   facts.push({
-    tag: 'в картах',
-    big: `${fmtNum(hoursPlayed, 1)} ч`,
-    text: `чистого времени. Это ${fmtNum(hoursPlayed / 24, 1)} ${plural(Math.round(hoursPlayed / 24), 'сутки', 'суток', 'суток')}. Можно было выучить язык, но зато стримы.`,
+    tag: t('в картах'),
+    big: t('{n} ч', { n: fmtNum(hoursPlayed, 1) }),
+    text: t('чистого времени. Это {days} {dayWord}. Можно было выучить язык, но зато стримы.', {
+      days: fmtNum(hoursPlayed / 24, 1),
+      dayWord: plural(Math.round(hoursPlayed / 24), 'день', 'дня', 'дней'),
+    }),
     tone: 'var(--pink)',
   });
 
   if (best && best.title && best.title !== '—') {
     facts.push({
-      tag: 'рекорд',
+      tag: t('рекорд'),
       big: `${fmtNum(best.acc, 1)}%`,
       text: best.artist
-        ? `«${best.title}» от ${best.artist}. Лучшая точность среди всех плеев.`
-        : `«${best.title}». Лучшая точность среди всех плеев.`,
+        ? t('«{title}» от {artist}. Лучшая точность среди всех плеев.', {
+            title: best.title,
+            artist: best.artist,
+          })
+        : t('«{title}». Лучшая точность среди всех плеев.', { title: best.title }),
       tone: 'var(--mint)',
     });
   }
 
   if (unplayed.length) {
     facts.push({
-      tag: 'жемчужины',
+      tag: t('жемчужины'),
       big: `${fmtInt(unplayed.length)}`,
-      text: `карт лежат в библиотеке и ни разу не открывались. Например, «${example?.title ?? 'одна из них'}».`,
+      text: t('карт лежат в библиотеке и ни разу не открывались. Например, «{title}».', {
+        title: example?.title ?? t('одна из них'),
+      }),
       tone: 'var(--amber)',
     });
   }
 
   if (scan.busiestDay) {
     facts.push({
-      tag: 'марафон',
+      tag: t('марафон'),
       big: `${fmtInt(scan.busiestDay.plays)}`,
-      text: `плеев за день ${dayLabel(scan.busiestDay.day)}. Личный рекорд по числу плеев.`,
+      text: t('плеев за день {day}. Личный рекорд по числу плеев.', {
+        day: dayLabel(scan.busiestDay.day),
+      }),
       tone: 'var(--blue)',
     });
   }
@@ -179,6 +195,7 @@ function buildFacts(scan: ScanResult): { tag: string; big: string; text: string;
 }
 
 function MusicPortrait({ scan, settings }: { scan: ScanResult; settings: Settings }) {
+  const t = useT();
   const artists = (scan.preferences?.artists ?? []).slice(0, 5);
   const tracks = (scan.topRepeated ?? []).slice(0, 3).map((item) => `«${item.title}»`);
   const total = scan.playsTotal || 1;
@@ -187,20 +204,23 @@ function MusicPortrait({ scan, settings }: { scan: ScanResult; settings: Setting
   const max = Math.max(1, artists[0]?.plays ?? 1);
 
   const conclusion = topThree.length
-    ? `Чаще всего играешь ${topThree.map((item) => item.name).join(', ')}. На них ${shareOf(topThreePlays, total)}% всех плеев. ${
-        topThreePlays / total >= 0.35
-          ? 'Круг узкий: ты возвращаешься к одним и тем же артистам.'
-          : 'Круг широкий: тебе заходит почти всё, что попадает в руки.'
-      }${tracks.length ? ` Из отдельных карт чаще всего возвращаешься к ${tracks.join(', ')}.` : ''}${
-        settings.music ? ` Сам ты говоришь, что слушаешь: ${settings.music}.` : ''
+    ? `${t('Чаще всего играешь {artists}. На них {share}% всех плеев. {tail}', {
+        artists: topThree.map((item) => item.name).join(', '),
+        share: shareOf(topThreePlays, total),
+        tail:
+          topThreePlays / total >= 0.35
+            ? t('Круг узкий: ты возвращаешься к одним и тем же артистам.')
+            : t('Круг широкий: тебе заходит почти всё, что попадает в руки.'),
+      })}${tracks.length ? ` ${t('Из отдельных карт чаще всего возвращаешься к {tracks}.', { tracks: tracks.join(', ') })}` : ''}${
+        settings.music ? ` ${t('Сам ты говоришь, что слушаешь: {music}.', { music: settings.music })}` : ''
       }`
-    : 'Пока мало данных для музыкального портрета. Сыграй ещё несколько карт и обнови сканирование.';
+    : t('Пока мало данных для музыкального портрета. Сыграй ещё несколько карт и обнови сканирование.');
 
   return (
     <div className="card music-card">
       <div className="music-head">
-        <div className="card-title">музыкальный портрет</div>
-        <span className="music-note">по числу плеев на разных картах, без ИИ</span>
+        <div className="card-title">{t('музыкальный портрет')}</div>
+        <span className="music-note">{t('по числу плеев на разных картах, без ИИ')}</span>
       </div>
 
       <div className="music-body">
@@ -221,7 +241,7 @@ function MusicPortrait({ scan, settings }: { scan: ScanResult; settings: Setting
               </div>
             ))
           ) : (
-            <div className="empty">Артисты появятся после сканирования.</div>
+            <div className="empty">{t('Артисты появятся после сканирования.')}</div>
           )}
         </div>
 
@@ -235,6 +255,7 @@ function MusicPortrait({ scan, settings }: { scan: ScanResult; settings: Setting
 }
 
 function GoalCard({ boot }: { boot: Bootstrap }) {
+  const t = useT();
   const scan = boot.scan;
   const goal = boot.settings.goal;
   const skills = scan?.skills;
@@ -242,8 +263,8 @@ function GoalCard({ boot }: { boot: Bootstrap }) {
   if (!scan?.ok || !skills) {
     return (
       <div className="card profile-goal">
-        <div className="card-title">цель</div>
-        <p className="note">Сначала просканируй osu!, чтобы я мог показать прогресс к цели.</p>
+        <div className="card-title">{t('цель')}</div>
+        <p className="note">{t('Сначала просканируй osu!, чтобы я мог показать прогресс к цели.')}</p>
       </div>
     );
   }
@@ -256,30 +277,30 @@ function GoalCard({ boot }: { boot: Bootstrap }) {
   if (goal === 'accuracy') {
     current = scan.medianAcc;
     target = 95;
-    text = 'медиана точности по всем плеям';
+    text = t('медиана точности по всем плеям');
   } else if (goal === 'consistency') {
     current = Math.max(0, 10 - skills.gap);
     target = 6;
-    text = `разрыв лучший/медиана ${fmtNum(skills.gap, 1)} п.п.`;
+    text = t('разрыв лучший/медиана {gap} п.п.', { gap: fmtNum(skills.gap, 1) });
     unit = '';
   } else if (goal === 'speed') {
     current = skills.speed ?? 0;
     target = 90;
-    text = 'медиана на быстрых картах';
+    text = t('медиана на быстрых картах');
   } else if (goal === 'pp') {
     const pp = boot.api.profile?.pp ?? 0;
     current = pp;
     target = Math.ceil((pp + 1) / 100) * 100;
-    text = `${fmtInt(pp)} pp сейчас`;
+    text = t('{pp} pp сейчас', { pp: fmtInt(pp) });
     unit = ' pp';
   }
 
   if (goal === 'fun' || target <= 0) {
     return (
       <div className="card profile-goal">
-        <div className="card-title">цель</div>
-        <p className="goal-title">играть в кайф</p>
-        <p className="note">Без цифры. Просто следи, чтобы точность не падала ниже 90% на комфорте.</p>
+        <div className="card-title">{t('цель')}</div>
+        <p className="goal-title">{t('играть в кайф')}</p>
+        <p className="note">{t('Без цифры. Просто следи, чтобы точность не падала ниже 90% на комфорте.')}</p>
       </div>
     );
   }
@@ -288,16 +309,13 @@ function GoalCard({ boot }: { boot: Bootstrap }) {
 
   return (
     <div className="card profile-goal">
-      <div className="card-title">цель</div>
+      <div className="card-title">{t('цель')}</div>
       <div className="goal-line">
         <b>
           {fmtNum(current, 1)}
           {unit}
         </b>
-        <span>
-          из {fmtNum(target, 0)}
-          {unit}
-        </span>
+        <span>{t('из {value}', { value: `${fmtNum(target, 0)}${unit}` })}</span>
       </div>
       <div className="goal-track">
         <i style={{ width: `${progress * 100}%` }} />
@@ -308,10 +326,11 @@ function GoalCard({ boot }: { boot: Bootstrap }) {
 }
 
 export function ProfileView({ boot, onScan }: Props) {
+  const t = useT();
   const scan = boot.scan;
   const api = boot.api.profile;
-  const name = boot.settings.user || scan?.player || api?.username || 'игрок';
-  const facts = scan?.ok ? buildFacts(scan) : [];
+  const name = boot.settings.user || scan?.player || api?.username || t('игрок');
+  const facts = scan?.ok ? buildFacts(scan, t) : [];
 
   return (
     <div className="profile fade-in">
@@ -322,8 +341,8 @@ export function ProfileView({ boot, onScan }: Props) {
         <div className="profile-who">
           <b>{name}</b>
           <span>
-            {DEVICE_LABEL[boot.settings.device]} · {TAP_LABEL[boot.settings.tapping]} · цель:{' '}
-            {GOAL_LABEL[boot.settings.goal]}
+            {t(DEVICE_LABEL[boot.settings.device])} · {t(TAP_LABEL[boot.settings.tapping])} · {t('цель:')}{' '}
+            {t(GOAL_LABEL[boot.settings.goal])}
           </span>
         </div>
         <div className="profile-hero-facts">
@@ -334,11 +353,11 @@ export function ProfileView({ boot, onScan }: Props) {
                 <b>{fmtInt(api.pp)}</b>
               </div>
               <div>
-                <span>ранг</span>
+                <span>{t('ранг')}</span>
                 <b>#{fmtInt(api.rank)}</b>
               </div>
               <div>
-                <span>часов</span>
+                <span>{t('часов')}</span>
                 <b>{fmtInt(Math.round(api.playTime / 3600))}</b>
               </div>
             </>
@@ -352,8 +371,8 @@ export function ProfileView({ boot, onScan }: Props) {
 
           <Card className="profile-facts-card">
             <div className="facts-head">
-              <div className="card-title">интересные факты</div>
-              <span className="facts-note">всё считается по твоим скорам</span>
+              <div className="card-title">{t('интересные факты')}</div>
+              <span className="facts-note">{t('всё считается по твоим скорам')}</span>
             </div>
             {facts[0] && (
               <div className="fact-hero">
@@ -382,14 +401,15 @@ export function ProfileView({ boot, onScan }: Props) {
           <div className="profile-grid">
             <GoalCard boot={boot} />
             <div className="card profile-actions">
-              <div className="card-title">как это считается</div>
+              <div className="card-title">{t('как это считается')}</div>
               <p className="note">
-                Всё, что видно на этой странице, считается по твоим локальным скорам и сохраняется в <b>profile.json</b>
-                . Никакой ИИ и облака: только твои цифры и немного здравого смысла.
+                {t('Всё, что видно на этой странице, считается по твоим локальным скорам и сохраняется в')}{' '}
+                <b>profile.json</b>
+                {t('. Никакой ИИ и облака: только твои цифры и немного здравого смысла.')}
               </p>
               <div className="actions" style={{ justifyContent: 'flex-start' }}>
                 <button className="btn ghost" onClick={onScan}>
-                  <IconRefresh /> пересканировать
+                  <IconRefresh /> {t('пересканировать')}
                 </button>
               </div>
             </div>
@@ -397,7 +417,7 @@ export function ProfileView({ boot, onScan }: Props) {
         </>
       ) : (
         <div className="card profile-facts-card">
-          <div className="empty">Локальные данные не прочитаны. Проверь папку osu! и запусти сканирование.</div>
+          <div className="empty">{t('Локальные данные не прочитаны. Проверь папку osu! и запусти сканирование.')}</div>
         </div>
       )}
     </div>
