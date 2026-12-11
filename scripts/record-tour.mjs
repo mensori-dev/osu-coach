@@ -13,9 +13,13 @@ import { dirname, resolve, join } from 'node:path';
 const PORT = Number(process.env.CDP_PORT || 9222);
 const OUT = resolve(process.argv[2] || 'docs/assets/demo-en.mp4');
 const SECONDS = Number(process.argv[3] || 34);
-const W = 1440;
-const H = 810;
+const W = Number(process.env.WIDTH || 1440);
+const H = Number(process.env.HEIGHT || 810);
 const FPS = 15;
+// DPR=2 снимает вдвое крупнее: кадр потом можно резать и он останется резким.
+const DPR = Number(process.env.DPR || 1);
+const FORMAT = process.env.FORMAT === 'png' ? 'png' : 'jpeg';
+const QUALITY = Number(process.env.QUALITY || 92);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -76,7 +80,7 @@ await client.send('Page.bringToFront');
 await client.send('Emulation.setDeviceMetricsOverride', {
   width: W,
   height: H,
-  deviceScaleFactor: 1,
+  deviceScaleFactor: DPR,
   mobile: false,
 });
 
@@ -92,18 +96,18 @@ client.onEvent = async (method, params) => {
 };
 
 await client.send('Page.startScreencast', {
-  format: 'jpeg',
-  quality: 82,
-  maxWidth: W,
-  maxHeight: H,
+  format: FORMAT,
+  ...(FORMAT === 'jpeg' ? { quality: QUALITY } : {}),
+  maxWidth: W * DPR,
+  maxHeight: H * DPR,
   everyNthFrame: 1,
 });
 
 const actions = [
-  { at: 8000, js: "Array.from(document.querySelectorAll('.tab')).find(b=>b.textContent.trim()==='Plays')?.click()" },
-  { at: 16000, js: "Array.from(document.querySelectorAll('.tab')).find(b=>b.textContent.trim()==='Plan')?.click()" },
-  { at: 24000, js: "Array.from(document.querySelectorAll('.tab')).find(b=>b.textContent.trim()==='Maps')?.click()" },
-  { at: 31000, js: "Array.from(document.querySelectorAll('.tab')).find(b=>b.textContent.trim()==='Live')?.click()" },
+  { at: 7000, js: "Array.from(document.querySelectorAll('.tab')).find(b=>/^(Plays|Разборы)$/.test(b.textContent.trim()))?.click()" },
+  { at: 10700, js: "Array.from(document.querySelectorAll('.tab')).find(b=>/^(Progress|Прогресс)$/.test(b.textContent.trim()))?.click()" },
+  { at: 15000, js: "Array.from(document.querySelectorAll('.tab')).find(b=>/^(Maps|Карты)$/.test(b.textContent.trim()))?.click()" },
+  { at: 19000, js: "Array.from(document.querySelectorAll('.tab')).find(b=>/^(Live|LIVE)$/.test(b.textContent.trim()))?.click()" },
 ];
 
 const timers = actions.map((action) =>
@@ -127,14 +131,15 @@ rmSync(dir, { recursive: true, force: true });
 mkdirSync(dir, { recursive: true });
 
 const list = [];
+const ext = FORMAT === 'png' ? 'png' : 'jpg';
 frames.forEach((frame, index) => {
-  const name = `f${String(index).padStart(5, '0')}.jpg`;
+  const name = `f${String(index).padStart(5, '0')}.${ext}`;
   writeFileSync(join(dir, name), Buffer.from(frame.data, 'base64'));
   const next = frames[index + 1]?.at ?? frame.at + 1 / FPS;
   const duration = Math.min(1, Math.max(1 / 60, next - frame.at));
   list.push(`file '${name}'`, `duration ${duration.toFixed(4)}`);
 });
-list.push(`file 'f${String(frames.length - 1).padStart(5, '0')}.jpg'`);
+list.push(`file 'f${String(frames.length - 1).padStart(5, '0')}.${ext}'`);
 writeFileSync(join(dir, 'list.txt'), list.join('\n'));
 
 console.log(`frames: ${frames.length}, span: ${(frames.at(-1).at - frames[0].at).toFixed(1)} s`);
